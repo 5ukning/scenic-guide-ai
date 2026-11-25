@@ -1,0 +1,1689 @@
+openapi: 3.0.3
+info:
+  title: Scenic-Guide-AI 接口契约
+  version: 0.1.0-SNAPSHOT
+  description: |
+    全组唯一接口契约。字段名、类型、错误码、分页格式以本文件为准。
+    变更流程：改本文件 -> 群里通知 -> 双端同步改 -> 同一 PR 合并。
+    已覆盖 M1~M5 各模块接口；路径已按《功能设计说明书》接口清单对齐，字段依据《数据库设计》表结构与《ER 图说明》，
+    字段命名沿用既有 camelCase 风格；原待定细节已定稿，禁止私有扩展字段名。
+
+servers:
+  - url: http://localhost:8080
+    description: 本地开发后端
+
+# 根级默认全局鉴权：所有业务接口均需 Bearer token；登录接口以 security: [] 局部覆盖
+security:
+  - bearerAuth: []
+
+tags:
+  - name: knowledge
+    description: M1 知识库管理
+  - name: chat
+    description: M2 智能问答
+  - name: route
+    description: M3 个性化路线推荐
+  - name: feedback
+    description: M4 满意度评价
+  - name: stats
+    description: M4 运营统计
+  - name: admin
+    description: M5 后台管理
+  - name: visitor
+    description: 游客侧登录
+
+paths:
+  /api/knowledge/documents:
+    post:
+      tags: [knowledge]
+      summary: 上传知识库文档并自动切片建索引
+      operationId: uploadKnowledgeDocument
+      security:
+        - bearerAuth: []
+      description: 支持 txt / md / pdf；上传成功后切片建索引。删除文档后切片不得再被检索命中。multipart 字段名为 file。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    get:
+      tags: [knowledge]
+      summary: 分页查询知识库文档
+      operationId: listKnowledgeDocuments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: 按文档分类筛选，不传则返回全部
+          schema:
+            $ref: '#/components/schemas/DocumentCategory'
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/knowledge/documents/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 文档 ID，对应 kb_document.id
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [knowledge]
+      summary: 查询文档详情（含切片列表）
+      operationId: getKnowledgeDocument
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags: [knowledge]
+      summary: 编辑文档元信息
+      operationId: updateKnowledgeDocument
+      security:
+        - bearerAuth: []
+      description: >-
+        仅修改标题、分类、状态等元信息，不重建切片。正文变更分两种情况：
+        READY 文档须删除后走 POST /api/knowledge/documents 上传新建（生成新文档与新 ID），不支持就地改正文；
+        FAILED 文档走 POST /api/knowledge/documents/{id}/reupload 复用原记录重新上传。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUpdateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUpdateResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [knowledge]
+      summary: 删除文档及其切片
+      operationId: deleteKnowledgeDocument
+      security:
+        - bearerAuth: []
+      description: 删除后检索结果不得再命中该文档切片（见 README 第 7 节）。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/knowledge/documents/{id}/reupload:
+    post:
+      tags: [knowledge]
+      summary: 重新上传文档并复用原记录（仅 FAILED 状态）
+      operationId: reuploadKnowledgeDocument
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 文档 ID，对应 kb_document.id
+          schema:
+            type: integer
+            format: int64
+      description: >-
+        仅状态为 FAILED 的文档可调用；复用原文档记录（ID 不变），覆盖文件与元信息，
+        清空旧切片后重新切片建索引，状态回退至 PENDING；非 FAILED 状态返回 PARAM_ERROR。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DocumentReuploadRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/knowledge/faqs:
+    get:
+      tags: [knowledge]
+      summary: 分页查询 FAQ
+      operationId: listFaqs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    post:
+      tags: [knowledge]
+      summary: 新增 FAQ
+      operationId: createFaq
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaqSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/knowledge/faqs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: FAQ ID，对应 faq.id
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [knowledge]
+      summary: 查询单条 FAQ
+      operationId: getFaq
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags: [knowledge]
+      summary: 编辑 FAQ
+      operationId: updateFaq
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaqSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [knowledge]
+      summary: 删除 FAQ
+      operationId: deleteFaq
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/knowledge/faqs/import:
+    post:
+      tags: [knowledge]
+      summary: FAQ 批量导入
+      operationId: importFaqs
+      security:
+        - bearerAuth: []
+      description: >-
+        导入文件为 txt，每行一条「问题<TAB>答案」，跳过空行与 # 开头的注释行；返回成功条数与失败明细，明细为「第N行: 原因」。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FaqBatchImportRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaqImportResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/chat/ask:
+    post:
+      tags: [chat]
+      summary: 提问并获取带来源标注的回答（M2-A01）
+      operationId: postChatMessage
+      description: |
+        多轮上下文：请求携带 conversationId 时，后端取该会话最近 6 条消息组成上下文；首次提问 conversationId 可为空，后端创建会话并在 data 中返回。
+        无命中约定：知识库无相关内容时，answer 返回固定文案「知识库中没有相关内容」，sources 返回空数组，禁止编造答案。
+        FAQ 命中时直接返回 FAQ 答案与来源，不走大模型。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/chat/welcome:
+    get:
+      tags: [chat]
+      summary: 获取问答入口欢迎语
+      operationId: getChatWelcome
+      description: 读取 system_config 中 config_key=welcome_message 的配置值。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/chat/conversations/{id}/messages:
+    get:
+      tags: [chat]
+      summary: 游客查看自身会话消息（M2-A03）
+      operationId: listChatConversationMessages
+      description: 按时间正序返回指定会话的消息列表。需在 Authorization 头携带当前登录游客的 Bearer token；仅可查看当前登录游客自身的会话消息，查询他人会话返回 403。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 会话 ID，对应 conversation.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/feedback:
+    post:
+      tags: [feedback]
+      summary: 提交会话满意度评价
+      operationId: submitFeedback
+      description: 会话是否已完成由前端判定；后端仅校验会话存在性与 rating 范围，不校验完成状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/route/recommendations:
+    get:
+      tags: [route]
+      summary: 按兴趣标签推荐路线（M3-A02）
+      operationId: recommendRoutes
+      description: 仅返回 status=ENABLED 的路线；DISABLED 路线不参与推荐。
+      parameters:
+        - name: tags
+          in: query
+          required: false
+          description: >-
+            一个或多个兴趣标签，英文逗号分隔，如 "历史,亲子"；匹配任一标签即返回该路线（OR 语义），
+            对应 route.tags 逗号分隔值中的一项或多项。
+          schema:
+            type: string
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/route:
+    post:
+      tags: [route]
+      summary: 新增路线（供 M5 后台调用，M3-A04）
+      operationId: createRoute
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/route/tags:
+    get:
+      tags: [route]
+      summary: 获取可选兴趣标签（M3-A01）
+      operationId: listRouteTags
+      description: 从 route.tags 汇总可用标签，供前台筛选使用。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteTagsResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/stats/overview:
+    get:
+      tags: [stats]
+      summary: 运营统计概览
+      operationId: getStatsOverview
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: 起始时间（含）
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: 结束时间（含）
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/route/{id}:
+    get:
+      tags: [route]
+      summary: 查询路线详情（含站点列表，M3-A03）
+      operationId: getRoute
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 路线 ID，对应 route.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags: [route]
+      summary: 编辑路线（供 M5 后台调用）
+      operationId: updateRoute
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 路线 ID，对应 route.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [route]
+      summary: 删除路线（供 M5 后台调用）
+      operationId: deleteRoute
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 路线 ID，对应 route.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/stats/conversations:
+    get:
+      tags: [stats]
+      summary: 分页查询会话列表
+      operationId: listConversations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: 起始时间（含）
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: 结束时间（含）
+          schema:
+            type: string
+            format: date-time
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/stats/conversations/{id}/messages:
+    get:
+      tags: [stats]
+      summary: 查询会话的消息明细（M4-A02）
+      operationId: listConversationMessages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 会话 ID，对应 conversation.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/stats/hot-questions:
+    get:
+      tags: [stats]
+      summary: 热门问题统计
+      operationId: getHotQuestions
+      security:
+        - bearerAuth: []
+      description: 按 message 中 role=VISITOR 的内容分组计数，取 Top N。
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: 起始时间（含）
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: 结束时间（含）
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          description: 返回条数上限，默认 10
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HotQuestionsResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/stats/satisfaction:
+    get:
+      tags: [stats]
+      summary: 满意度统计
+      operationId: getSatisfaction
+      security:
+        - bearerAuth: []
+      description: AVG(feedback.rating)，无评价时为 null。
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: 起始时间（含）
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: 结束时间（含）
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SatisfactionResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/visitor/login:
+    post:
+      tags: [visitor]
+      summary: 游客登录（M5-A00）
+      operationId: visitorLogin
+      security: []
+      description: 游客登录，校验 visitor_user 表账号密码，签发 JWT（有效期 7200 秒、无 refresh）。游客与管理员仅角色权限不同，除登录接口外所有业务接口均需鉴权。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/login:
+    post:
+      tags: [admin]
+      summary: 管理员登录
+      operationId: adminLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/logout:
+    post:
+      tags: [admin]
+      summary: 管理员登出
+      operationId: adminLogout
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/permissions:
+    get:
+      tags: [admin]
+      summary: 查询知识库文档权限列表
+      operationId: listDocumentPermissions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPermissionListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags: [admin]
+      summary: 维护知识库文档权限
+      operationId: updateDocumentPermissions
+      security:
+        - bearerAuth: []
+      description: 按文档批量维护权限规则，供 M1 文档操作时校验。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentPermissionUpdateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPermissionListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/config/welcome:
+    get:
+      tags: [admin]
+      summary: 读取欢迎语配置
+      operationId: getWelcomeConfig
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeConfigResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    put:
+      tags: [admin]
+      summary: 保存欢迎语配置
+      operationId: updateWelcomeConfig
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelcomeConfigRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelcomeConfigResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        所有业务接口均需鉴权（含游客侧与管理端），仅登录接口例外。注入方式为 Authorization: Bearer <token>；Token 有效期 7200 秒（2 小时），不实现 refresh，过期需重新登录。
+  responses:
+    ErrorResponse:
+      description: 业务错误，code 非 0，data 为空
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Result'
+
+  schemas:
+    DocumentCategory:
+      type: string
+      description: 文档分类，取值来自需求文档 M1-02
+      enum: [景区介绍, 游览路线, 历史文化, 服务设施, 常见问题]
+
+    Result:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，取值见 ErrorCode 枚举。前端按 ErrorCode 枚举常量使用，禁止硬编码数字。
+        message:
+          type: string
+          description: 提示信息
+        data:
+          description: 业务数据（泛型 T），错误时为空
+
+    ErrorCode:
+      type: integer
+      description: >-
+        业务状态码枚举，与 Result.code 类型一致。SUCCESS=0 成功；PARAM_ERROR=400 参数错误；
+        UNAUTHORIZED=401 未登录；FORBIDDEN=403 越权；NOT_FOUND=404 资源不存在；INTERNAL_ERROR=500 服务内部错误。
+        UNAUTHORIZED / FORBIDDEN 适用于所有需鉴权接口（含游客侧）的鉴权失败场景。
+      enum: [0, 400, 401, 403, 404, 500]
+
+    PageResult:
+      type: object
+      description: 统一分页返回体，current / size 与请求参数同名
+      required: [records, total, current, size]
+      properties:
+        records:
+          type: array
+          items:
+            type: object
+            description: 具体记录类型由各业务响应通过 allOf 细化
+          description: 当前页数据列表
+        total:
+          type: integer
+          format: int64
+          description: 总条数
+        current:
+          type: integer
+          description: 当前页码
+        size:
+          type: integer
+          description: 每页条数
+
+    SourceRef:
+      type: object
+      description: |
+        回答来源片段。数据库 message.sources 为 TEXT，存放本结构的 JSON 数组文本；
+        回答时前端按数组顺序展示来源标注。
+        知识库命中时 chunkId / documentTitle 有值；FAQ 命中时二者为空，source 取 FAQ 问题、snippet 取 FAQ 答案。
+      required: [source, snippet]
+      properties:
+        chunkId:
+          type: integer
+          format: int64
+          description: 对应 kb_chunk.id；FAQ 来源时为空
+        documentTitle:
+          type: string
+          description: 对应 kb_document.title；FAQ 来源时为空
+        source:
+          type: string
+          description: 来源标注信息：知识库命中取 kb_chunk.source，FAQ 命中取 faq.question
+        snippet:
+          type: string
+          description: 来源正文：知识库命中取 kb_chunk.content 切片正文，FAQ 命中取 faq.answer
+
+    ChatRequest:
+      type: object
+      description: 游客身份由 Authorization Bearer Token 解析，无需在请求体中传入；会话归属当前登录游客。
+      required: [question]
+      properties:
+        conversationId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 会话 ID，首次提问可为空，由后端创建会话后返回
+        question:
+          type: string
+          description: 游客提问内容，对应 message.role=VISITOR 的正文
+
+    ChatResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [conversationId, answer, sources]
+              properties:
+                conversationId:
+                  type: integer
+                  format: int64
+                  description: 本次会话 ID
+                answer:
+                  type: string
+                  description: 回答正文，对应 message.role=ASSISTANT 的正文
+                sources:
+                  type: array
+                  description: 来源片段列表；无相关内容时为空数组且不编造答案
+                  items:
+                    $ref: '#/components/schemas/SourceRef'
+
+    FeedbackRequest:
+      type: object
+      required: [conversationId, rating]
+      properties:
+        conversationId:
+          type: integer
+          format: int64
+          description: 对应 feedback.conversation_id
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: 满意度评分，5 级量表；对应 feedback.rating
+
+    FeedbackResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                  description: 新建评价记录 ID
+
+    RouteItem:
+      type: object
+      description: 路线摘要；列表接口返回。
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        tags:
+          type: string
+          description: |
+            兴趣标签，英文逗号分隔字符串，如 "历史,亲子"；对应 route.tags。
+            筛选时按标签值精确匹配、不做模糊查询；传入多个标签时为 OR 语义（匹配任一标签即命中），
+            与 /api/route/recommendations 的 tags 参数保持一致。
+        status:
+          type: string
+          enum: [ENABLED, DISABLED]
+
+    RouteSpot:
+      type: object
+      description: 路线站点，对应 route_spot。
+      properties:
+        id:
+          type: integer
+          format: int64
+        spotName:
+          type: string
+          description: 站点名称，对应 route_spot.spot_name
+        sortOrder:
+          type: integer
+          description: 游览顺序，对应 route_spot.sort_order；数字越小越靠前
+        highlight:
+          type: string
+          description: 讲解重点，对应 route_spot.highlight
+        sourceRef:
+          type: string
+          description: 关联知识来源，对应 route_spot.source_ref
+
+    RouteDetail:
+      allOf:
+        - $ref: '#/components/schemas/RouteItem'
+        - type: object
+          properties:
+            spots:
+              type: array
+              description: 站点列表，按 sortOrder 升序
+              items:
+                $ref: '#/components/schemas/RouteSpot'
+
+    RouteListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/RouteItem'
+
+    StatsResponse:
+      description: |
+        统计口径（全组统一，勿按其他理解实现）：
+        - serviceCount 服务人次 = COUNT(conversation)，按会话计，不按 visitor_ref 去重；
+        - popularQuestions 热门问题 = message 中 role=VISITOR 的内容分组计数，取 Top N；
+        - satisfactionAvg 满意度 = AVG(feedback.rating)，无评价时为 null。
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [serviceCount, popularQuestions, satisfactionAvg]
+              properties:
+                serviceCount:
+                  type: integer
+                  format: int64
+                  description: 服务人次（会话数）
+                popularQuestions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      question:
+                        type: string
+                      count:
+                        type: integer
+                satisfactionAvg:
+                  type: number
+                  format: float
+                  nullable: true
+                  minimum: 1
+                  maximum: 5
+                  description: 平均满意度，取值 1.0~5.0
+
+    DocumentUploadRequest:
+      type: object
+      description: 支持 txt / md / pdf，单文件不超过 10 MB；上传后自动切片建索引，切片按不超过 500 字拆分，切片来源取 source，未填时按标题生成。
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 文档文件，支持 txt / md / pdf
+        title:
+          type: string
+          description: 文档标题；为空时取文件名
+        source:
+          type: string
+          description: 切片来源标注，对应 kb_chunk.source
+        category:
+          $ref: '#/components/schemas/DocumentCategory'
+
+    DocumentReuploadRequest:
+      type: object
+      description: 重新上传请求；复用原文档记录，文件与元信息覆盖原值。单文件不超过 10 MB，切片按不超过 500 字拆分。
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 文档文件，支持 txt / md / pdf
+        title:
+          type: string
+          description: 文档标题；为空时取文件名
+        source:
+          type: string
+          description: 切片来源标注，对应 kb_chunk.source
+        category:
+          $ref: '#/components/schemas/DocumentCategory'
+
+    DocumentUploadResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                  description: 新建文档 ID
+                chunkCount:
+                  type: integer
+                  description: 生成的切片数量
+
+    DocumentItem:
+      type: object
+      description: 知识库文档摘要，对应 kb_document；chunkCount 为派生字段。
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: 文档标题，对应 kb_document.title
+        category:
+          $ref: '#/components/schemas/DocumentCategory'
+        fileName:
+          type: string
+          description: 原始文件名，对应 kb_document.file_name
+        fileType:
+          type: string
+          description: 文档类型，对应 kb_document.file_type；txt / md / pdf
+        status:
+          type: string
+          enum: [PENDING, READY, FAILED]
+          description: 解析状态，对应 kb_document.status
+        uploaderId:
+          type: integer
+          format: int64
+          description: 上传管理员 ID，对应 kb_document.uploader_id
+        chunkCount:
+          type: integer
+          description: 切片数量（派生字段）
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DocumentListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/DocumentItem'
+
+    DocumentDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/DocumentItem'
+                - type: object
+                  properties:
+                    chunks:
+                      type: array
+                      description: 切片列表
+                      items:
+                        $ref: '#/components/schemas/DocumentChunk'
+
+    DocumentChunk:
+      type: object
+      description: 文档切片，对应 kb_chunk。
+      properties:
+        id:
+          type: integer
+          format: int64
+        chunkIndex:
+          type: integer
+          description: 切片序号，对应 kb_chunk.chunk_index
+        content:
+          type: string
+          description: 切片正文，对应 kb_chunk.content
+        source:
+          type: string
+          description: 来源标注，对应 kb_chunk.source
+        createdAt:
+          type: string
+          format: date-time
+
+    DocumentUpdateRequest:
+      type: object
+      description: 编辑文档元信息；字段对应 kb_document 可编辑项。
+      properties:
+        title:
+          type: string
+          description: 文档标题
+        category:
+          $ref: '#/components/schemas/DocumentCategory'
+        status:
+          type: string
+          enum: [PENDING, READY, FAILED]
+          description: >-
+            解析状态。合法流转：PENDING→READY / PENDING→FAILED / FAILED→PENDING / READY→READY（即保持），
+            禁止其他跳转。
+
+    DocumentUpdateResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/DocumentItem'
+
+    FaqBatchImportRequest:
+      type: object
+      description: 导入文件为 txt，每行一条「问题<TAB>答案」，跳过空行与 # 开头的注释行；file 为导入文件。
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+
+    FaqImportResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                successCount:
+                  type: integer
+                  description: 成功导入条数
+                failCount:
+                  type: integer
+                  description: 失败条数
+                errors:
+                  type: array
+                  description: 失败明细
+                  items:
+                    type: string
+
+    RouteDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/RouteDetail'
+
+    ConversationItem:
+      type: object
+      description: 会话摘要，对应 conversation；messageCount 为派生字段。
+      properties:
+        id:
+          type: integer
+          format: int64
+        visitorRef:
+          type: string
+          description: 模拟游客标识，对应 conversation.visitor_ref；服务人次按会话计，不按此字段去重
+        title:
+          type: string
+          description: 会话标题，对应 conversation.title
+        messageCount:
+          type: integer
+          description: 会话内消息条数（派生字段）
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ConversationListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/ConversationItem'
+
+    MessageItem:
+      type: object
+      description: 会话消息，对应 message。
+      properties:
+        id:
+          type: integer
+          format: int64
+        conversationId:
+          type: integer
+          format: int64
+          description: 所属会话 ID，对应 message.conversation_id
+        role:
+          type: string
+          enum: [VISITOR, ASSISTANT]
+          description: 发送方角色，对应 message.role
+        content:
+          type: string
+          description: 消息正文
+        sources:
+          type: array
+          description: 来源片段；仅 ASSISTANT 消息有值，可为 null。数据库以 JSON 数组文本存储。
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SourceRef'
+        createdAt:
+          type: string
+          format: date-time
+
+    MessageListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [conversationId, records]
+              properties:
+                conversationId:
+                  type: integer
+                  format: int64
+                records:
+                  type: array
+                  description: 按时间正序排列的消息列表
+                  items:
+                    $ref: '#/components/schemas/MessageItem'
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: >-
+                    JWT Token，后续请求放 Authorization: Bearer <token>
+                expiresIn:
+                  type: integer
+                  description: Token 有效期，固定 7200 秒（2 小时）；过期需重新登录，不提供 refresh
+                role:
+                  type: string
+                  description: 角色标识，对应 admin_user.role；前端据此渲染菜单
+
+    FaqItem:
+      type: object
+      description: 常见问题，对应 faq。
+      properties:
+        id:
+          type: integer
+          format: int64
+        question:
+          type: string
+          description: 问题，对应 faq.question
+        answer:
+          type: string
+          description: 答案，对应 faq.answer
+        enabled:
+          type: boolean
+          description: 是否启用，对应 faq.enabled
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FaqListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/FaqItem'
+
+    FaqSaveRequest:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+          description: 问题
+        answer:
+          type: string
+          description: 答案
+        enabled:
+          type: boolean
+          description: 是否启用，默认 true
+
+    FaqResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/FaqItem'
+
+    RouteSaveRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 路线名称，对应 route.name
+        description:
+          type: string
+          description: 路线简介
+        tags:
+          type: string
+          description: 兴趣标签，英文逗号分隔字符串
+        status:
+          type: string
+          enum: [ENABLED, DISABLED]
+          description: 启用状态
+        spots:
+          type: array
+          description: |
+            站点列表，对应 route_spot。新增路线时随路线一并写入。
+            编辑路线时：传入则按数组全量替换原有站点，不传则保留原站点。
+          items:
+            $ref: '#/components/schemas/RouteSpot'
+
+    RouteTagsResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                tags:
+                  type: array
+                  description: 可选兴趣标签
+                  items:
+                    type: string
+
+    HotQuestionsResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                popularQuestions:
+                  type: array
+                  description: 热门问题列表，按 count 降序；与 /api/stats/overview 的同名字段一致
+                  items:
+                    type: object
+                    properties:
+                      question:
+                        type: string
+                      count:
+                        type: integer
+
+    SatisfactionResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                satisfactionAvg:
+                  type: number
+                  format: float
+                  nullable: true
+                  minimum: 1
+                  maximum: 5
+                  description: 平均满意度，无评价时为 null；与 /api/stats/overview 的同名字段一致
+                count:
+                  type: integer
+                  description: 评价条数
+
+    WelcomeResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                configValue:
+                  type: string
+                  description: 欢迎语，对应 system_config.config_value
+
+    SystemConfigItem:
+      type: object
+      description: 系统配置项，对应 system_config；欢迎语的配置键固定为 welcome_message。
+      properties:
+        configKey:
+          type: string
+          description: 配置键，对应 system_config.config_key
+        configValue:
+          type: string
+          description: 配置值，对应 system_config.config_value
+        updatedAt:
+          type: string
+          format: date-time
+
+    WelcomeConfigRequest:
+      type: object
+      required: [configValue]
+      properties:
+        configValue:
+          type: string
+          description: 欢迎语内容，对应 system_config.config_value
+
+    WelcomeConfigResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/SystemConfigItem'
+
+    DocumentPermissionItem:
+      type: object
+      description: 文档权限规则，对应 document_permission。
+      properties:
+        id:
+          type: integer
+          format: int64
+        documentId:
+          type: integer
+          format: int64
+          description: 文档 ID，对应 document_permission.document_id
+        role:
+          type: string
+          description: 角色标识，对应 document_permission.role
+        permission:
+          type: string
+          enum: [VIEW, EDIT]
+          description: 权限类型，VIEW=可见 / EDIT=可编辑，对应 document_permission.permission
+        createdAt:
+          type: string
+          format: date-time
+
+    DocumentPermissionListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                records:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DocumentPermissionItem'
+
+    DocumentPermissionUpdateRequest:
+      type: object
+      description: 按文档批量维护权限规则。
+      required: [documentId, permissions]
+      properties:
+        documentId:
+          type: integer
+          format: int64
+          description: 文档 ID
+        permissions:
+          type: array
+          description: 权限规则列表
+          items:
+            type: object
+            required: [role, permission]
+            properties:
+              role:
+                type: string
+                description: 角色标识，对应 document_permission.role
+              permission:
+                type: string
+                enum: [VIEW, EDIT]
+                description: 权限类型，VIEW=可见 / EDIT=可编辑，对应 document_permission.permission

@@ -1,0 +1,179 @@
+# Scenic-Guide-AI（景区智能导览客服系统）
+
+基于知识库的智能问答客服系统，为游客提供讲解问答与个性化路线推荐，并为景区管理员提供知识库维护、FAQ 管理、会话记录与运营统计能力。
+
+项目采用 B/S 架构，前后端分离，使用免费开源大模型配合本地检索实现知识库问答，不依赖付费 API，无 GPU 环境也可运行。
+
+---
+
+## 1. 项目范围
+
+| 角色 | 主要功能 |
+| --- | --- |
+| 游客 | 提问咨询、查看讲解内容、获取个性化路线推荐 |
+| 景区管理员 | 知识库维护、FAQ 管理、查看会话记录与运营统计 |
+
+| 模块 | 功能 |
+| --- | --- |
+| M1 知识库管理 | 上传 / 编辑 / 删除 txt、md、pdf 文档；自动切片建索引；FAQ 批量导入 |
+| M2 智能问答与多轮对话 | 基于知识库回答并标注来源；支持连续追问；无相关内容时不编造 |
+| M3 个性化路线推荐 | 按兴趣标签推荐路线与讲解重点；查看路线详情 |
+| M4 会话记录与运营统计 | 会话列表与消息详情；服务人次、热门问题、满意度统计；按时间筛选 |
+| M5 后台管理 | 管理员登录与权限控制；知识库文档权限管理；欢迎语与推荐路线配置 |
+
+---
+
+## 2. 技术栈
+
+> 版本写到大版本即可；精确版本由 `pom.xml`、`package-lock.json` 和 Docker 镜像标签锁定，禁止写“最新版”。
+
+| 项目 | 选型与版本 |
+| --- | --- |
+| 后端框架 / 运行环境 | Spring Boot 3.3 + JDK 17 + Maven 3.9 |
+| 前端框架 / 运行环境 | Vue 3.5 + Vite 7 + TypeScript 5 + Node 24 LTS |
+| UI 组件库 | Element Plus 2 + ECharts 5 |
+| 数据库 | MySQL 8.0（使用 `ngram` 中文全文索引） |
+| 检索方案 | 本地关键词检索：MySQL `FULLTEXT` + `ngram` 分词 |
+| 大模型 | Ollama 0.4 + `qwen2.5:3b-instruct`，CPU 可运行，不使用付费 API |
+| ORM | MyBatis-Plus 3.5 |
+| 数据库迁移 | Flyway 10 |
+| 鉴权 | Spring Security 6 + JWT |
+| 返回格式 | `Result<T>` + `ErrorCode` 枚举 + `PageResult<T>` |
+| 接口文档 | springdoc-openapi 2（Swagger UI） |
+| 文档解析 | Apache Tika 2 |
+| 测试 | JUnit 5 + Mockito；前端 Vitest |
+| 部署 | Docker + Docker Compose + Nginx |
+| 代码规范 | 前端 ESLint + Prettier；后端 Spotless；pre-commit |
+
+---
+
+## 3. 目录约定
+
+```text
+scenic-guide-ai/
+├── backend/（待创建）               # Spring Boot 后端
+│   └── src/main/java/<包名>/
+│       ├── common/                  # 统一返回体、异常、分页、配置
+│       └── modules/                 # 按业务模块纵切
+│           ├── knowledge/           # M1 知识库管理
+│           ├── chat/                # M2 智能问答
+│           ├── route/               # M3 路线推荐
+│           ├── stats/               # M4 会话与统计
+│           └── admin/               # M5 后台管理
+├── frontend/（待创建）              # Vue3 前端
+│   └── src/
+│       ├── views/<模块名>/          # 页面只放对应模块目录
+│       ├── api/<模块名>.ts          # 接口只放对应模块文件
+│       ├── router/                  # 由组长统一维护
+│       └── common/                  # 公共组件，由指定 owner 维护
+├── doc/                             # 需求 / 设计 / 测试材料（本地草稿，被 .gitignore 排除）
+│   ├── 00-题目要求/                 # 题目要求与评分标准
+│   ├── 01-需求/                     # 需求文档
+│   ├── 02-概要设计/                 # 概要、非功能、技术栈说明
+│   ├── 03-前端设计/                 # 页面编号、原型与截图
+│   ├── 03-协作/                     # 开发任务文档
+│   ├── 04-后端设计/                 # 后端与功能设计
+│   ├── 05-接口设计/                 # 接口约定（字段以 api.yaml 为准）
+│   ├── 06-数据库设计/               # 12 张表与 ER 关系
+│   ├── 07-安全与权限设计/           # 鉴权与权限设计
+│   ├── 08-部署与运行设计/           # 部署与运行说明
+│   ├── 09-测试/                     # 测试计划、用例与报告
+│   └── 99-归档/                     # 旧版归档
+├── api.yaml                         # 全组接口契约（OpenAPI 3.0），纳入 Git
+├── sql/（待创建）
+│   ├── migration/                   # Flyway 迁移脚本
+│   └── seed/                        # 种子数据脚本
+├── docker-compose.yml（待创建）     # 一键启动入口（骨架阶段补齐）
+├── AGENTS.md                        # AI 编码边界规则
+└── README.md
+```
+
+> 注意：仓库已无 `docs/`；需求 / 设计 / 测试材料统一放在 `doc/`（单数），该目录被 `.gitignore` 排除，仅作本地材料，不纳入版本库。接口契约固定放在仓库根目录 `api.yaml`，随仓库分发，禁止另建副本。
+
+---
+
+## 4. 环境准备
+
+| 工具 | 版本 | 校验命令 |
+| --- | --- | --- |
+| JDK | 17 | `java -version` |
+| Maven | 3.9 | `mvn -v` |
+| Node | 24 LTS | `node -v` |
+| MySQL | 8.0 | `mysql --version` |
+| Ollama | 0.4 | `ollama -v` |
+| Docker | 最新稳定版 | `docker -v` |
+
+首次运行前拉取模型：
+
+```bash
+ollama pull qwen2.5:3b-instruct
+```
+
+---
+
+## 5. 一键启动
+
+> 该方式依赖仓库根目录的 `docker-compose.yml`，在骨架搭建阶段补齐后使用。
+
+```bash
+docker compose up -d
+docker compose logs -f backend
+```
+
+服务地址：
+
+| 服务 | 地址 |
+| --- | --- |
+| 前端 | http://localhost:5173 |
+| 后端 | http://localhost:8080 |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| 健康检查 | http://localhost:8080/actuator/health |
+| MySQL | localhost:3306 |
+
+演示账号：
+
+| 角色 | 账号 | 密码 |
+| --- | --- | --- |
+| 游客 | `visitor01` | `123456` |
+| 管理员 | `admin` | `123456` |
+
+> 以上为本地演示用的示例账号，仅用于开发演示；部署到正式环境前必须更换。
+
+---
+
+## 6. 本地开发启动
+
+数据库初始化（文件名以 `sql/` 目录实际结构为准）：
+
+```bash
+mysql -u root -p < sql/schema.sql
+mysql -u root -p < sql/seed.sql
+```
+
+启动后端：
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+启动前端：
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+---
+
+## 7. 接口与数据约定
+
+- 全组先维护仓库根目录 `api.yaml`，字段、类型、错误码、分页格式统一。
+- 契约变更流程：改契约文件 → 群里通知 → 双端同步改 → 同一 PR 合并。
+- 禁止 AI 自由发挥字段名；生成接口代码时必须贴契约片段。
+- 统一返回体：`Result<T>`；分页：`PageResult<T>`；错误码：`ErrorCode` 枚举。
+- 迁移文件命名：`V<日期><序号>__<说明>.sql`，只允许新增，禁止修改历史脚本。
+- 种子数据脚本独立维护，保证一键初始化可复现。
+- 知识库切片表 `kb_chunk` 必须保留来源字段，回答时标注来源片段。
+- 删除文档后，检索结果不得再命中该文档切片。

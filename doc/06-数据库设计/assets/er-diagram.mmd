@@ -1,0 +1,117 @@
+%% 景区智能导览客服系统 ER 图
+%% 依据：doc/06-数据库设计/01-数据库设计说明书.md
+%% 说明：所有外键均为逻辑外键，已定稿不加物理外键
+
+erDiagram
+    admin_user       ||--o{ kb_document         : "上传 1:N（uploader_id）"
+    kb_document      ||--o{ kb_chunk            : "切分 1:N"
+    kb_document      ||--o{ document_permission : "规则引用 1:N"
+    visitor_user     ||--o{ conversation        : "登录账号 1:N（visitor_ref）"
+    conversation     ||--o{ message             : "包含 1:N"
+    conversation     ||--o{ feedback            : "评价 1:N"
+    route            ||--o{ route_spot          : "包含 1:N"
+
+    admin_user {
+        bigint   id            PK
+        varchar  username      UK "NOT NULL, 模拟账号"
+        varchar  password_hash    "NOT NULL, 加密存储"
+        varchar  role             "NOT NULL"
+        tinyint  enabled          "DEFAULT 1"
+        datetime created_at       "NOT NULL"
+    }
+
+    visitor_user {
+        bigint   id            PK
+        varchar  username      UK "NOT NULL, 游客登录账号，模拟数据"
+        varchar  password_hash    "NOT NULL, 加密存储"
+        tinyint  enabled          "DEFAULT 1"
+        datetime created_at       "NOT NULL"
+    }
+
+    kb_document {
+        bigint   id          PK
+        varchar  title          "NOT NULL"
+        varchar  category       "文档分类, api.yaml DocumentCategory"
+        varchar  file_name      "NOT NULL"
+        varchar  file_type      "txt/md/pdf"
+        varchar  status         "PENDING/READY/FAILED"
+        bigint   uploader_id  FK "逻辑外键 admin_user.id"
+        datetime created_at     "NOT NULL"
+        datetime updated_at     "NOT NULL"
+    }
+
+    %% 已定稿：不增加 status/deleted 失效标记，删除文档时物理删除切片
+    kb_chunk {
+        bigint   id           PK
+        bigint   document_id  FK "NOT NULL, 逻辑外键"
+        int      chunk_index     "NOT NULL"
+        text     content         "NOT NULL, FULLTEXT ngram"
+        varchar  source          "NOT NULL, 来源标注"
+        datetime created_at      "NOT NULL"
+    }
+
+    document_permission {
+        bigint   id           PK
+        bigint   document_id  FK "NOT NULL, 逻辑外键"
+        varchar  role            "NOT NULL"
+        varchar  permission      "NOT NULL, VIEW/EDIT（api.yaml）"
+        datetime created_at      "NOT NULL"
+    }
+
+    faq {
+        bigint   id        PK
+        varchar  question    "NOT NULL"
+        text     answer      "NOT NULL"
+        tinyint  enabled     "DEFAULT 1"
+        datetime created_at  "NOT NULL"
+        datetime updated_at  "NOT NULL"
+    }
+
+    conversation {
+        bigint   id           PK
+        varchar  visitor_ref     FK "已登录游客账号标识，逻辑关联 visitor_user.username"
+        varchar  title           "会话标题"
+        datetime created_at     "NOT NULL"
+        datetime updated_at     "NOT NULL"
+    }
+
+    message {
+        bigint   id              PK
+        bigint   conversation_id FK "NOT NULL, 逻辑外键"
+        varchar  role               "VISITOR/ASSISTANT"
+        text     content            "NOT NULL"
+        text     sources            "来源片段, SourceRef 数组 JSON 文本, 见 api.yaml"
+        datetime created_at         "NOT NULL"
+    }
+
+    feedback {
+        bigint   id              PK
+        bigint   conversation_id FK "NOT NULL"
+        tinyint  rating             "满意度评分, 1~5 整数, 见 api.yaml"
+        datetime created_at         "NOT NULL"
+    }
+
+    route {
+        bigint   id          PK
+        varchar  name           "NOT NULL"
+        text     description    "路线简介"
+        varchar  tags           "兴趣标签, 英文逗号分隔字符串, 见 api.yaml"
+        varchar  status         "ENABLED/DISABLED"
+        datetime created_at    "NOT NULL"
+        datetime updated_at    "NOT NULL"
+    }
+
+    route_spot {
+        bigint   id         PK
+        bigint   route_id  FK "NOT NULL, 逻辑外键"
+        varchar  spot_name    "NOT NULL"
+        int      sort_order   "NOT NULL"
+        text     highlight    "讲解重点"
+        varchar  source_ref   "关联知识来源"
+    }
+
+    system_config {
+        varchar  config_key   PK "配置键"
+        text     config_value   "NOT NULL"
+        datetime updated_at    "NOT NULL"
+    }
