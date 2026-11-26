@@ -13,7 +13,10 @@ const visibleItems = computed<MenuItem[]>(() => filterMenuByRole(props.items, ge
 <template>
   <nav class="role-menu" aria-label="角色菜单">
     <div v-for="item in visibleItems" :key="item.id" class="role-menu__group">
-      <RouterLink class="role-menu__link" :to="item.path">{{ item.title }}</RouterLink>
+      <RouterLink class="role-menu__link" :to="item.path">
+        <span v-if="item.icon" class="role-menu__icon" aria-hidden="true">{{ item.icon }}</span>
+        <span class="role-menu__text">{{ item.title }}</span>
+      </RouterLink>
       <div v-if="item.children?.length" class="role-menu__submenu">
         <RouterLink
           v-for="child in item.children"
@@ -21,7 +24,7 @@ const visibleItems = computed<MenuItem[]>(() => filterMenuByRole(props.items, ge
           class="role-menu__sublink"
           :to="child.path"
         >
-          {{ child.title }}
+          <span class="role-menu__text">{{ child.title }}</span>
         </RouterLink>
       </div>
     </div>
@@ -37,11 +40,28 @@ const visibleItems = computed<MenuItem[]>(() => filterMenuByRole(props.items, ge
 
 .role-menu__link,
 .role-menu__sublink {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 6px 10px;
   border-radius: 4px;
   color: inherit;
   text-decoration: none;
+}
+
+.role-menu__icon {
+  display: grid;
+  flex: 0 0 24px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 12px;
+}
+
+.role-menu__link.router-link-exact-active {
+  background: rgba(64, 128, 255, 0.24);
 }
 
 .role-menu__link:hover,
