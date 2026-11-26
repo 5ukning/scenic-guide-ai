@@ -1,20 +1,18 @@
+version: '1.0'
 name: scenic-guide-ci
 displayName: 'Scenic-Guide CI：install → lint → build → test'
 triggers:
   push:
-    - matchType: PRECISE
-      branch: dev
-    - matchType: PRECISE
-      branch: main
-    - matchType: PREFIX
-      branch: feature/
-  pull_request:
-    - matchType: PRECISE
-      branch: dev
-    - matchType: PRECISE
-      branch: main
-commitMessage: ''
-
+    branches:
+      prefix:
+        - dev
+        - main
+        - feature/
+  pr:
+    branches:
+      precise:
+        - dev
+        - main
 stages:
   - stage:
       name: frontend-stage
@@ -33,7 +31,6 @@ stages:
               npm run format:check
               npm run build
               npm run test
-
   - stage:
       name: backend-stage
       displayName: '后端：install → lint → build → test'
