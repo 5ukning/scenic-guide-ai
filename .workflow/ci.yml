@@ -9,9 +9,25 @@ stages:
       - step: build@nodejs
         name: frontend-ci
         displayName: '前端 install / lint / build / test'
-        nodeVersion: 24
         commands:
-          - cd frontend && npm ci && npm run lint && npm run format:check && npm run build && npm run test
+          - |
+            set -e
+            echo "== 安装 Node 24 =="
+            export NODE_DIR=/opt/node-v24
+            if [ ! -x "$NODE_DIR/bin/npm" ]; then
+              curl -fsSL https://npmmirror.com/mirrors/node/v24.22.0/node-v24.22.0-linux-x64.tar.xz -o /tmp/node24.tar.xz
+              mkdir -p "$NODE_DIR"
+              tar -xJf /tmp/node24.tar.xz -C "$NODE_DIR" --strip-components=1
+            fi
+            export PATH="$NODE_DIR/bin:$PATH"
+            node -v
+            npm -v
+            cd frontend
+            npm ci
+            npm run lint
+            npm run format:check
+            npm run build
+            npm run test
   - stage:
     name: backend-stage
     displayName: '后端：install → lint → build → test'
