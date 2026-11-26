@@ -114,7 +114,9 @@ defineExpose({ validate: () => formRef.value?.validate(), resetValidate, close }
     <template #footer>
       <slot name="footer" :confirm="handleConfirm" :cancel="handleCancel" :busy="busy()">
         <el-button :disabled="busy()" @click="handleCancel">{{ cancelText }}</el-button>
-        <el-button type="primary" :loading="busy()" @click="handleConfirm">{{ confirmText }}</el-button>
+        <el-button type="primary" :loading="busy()" @click="handleConfirm">{{
+          confirmText
+        }}</el-button>
       </slot>
     </template>
   </el-dialog>

@@ -121,8 +121,22 @@ export const routeFragments: RouteRecordRaw[] = [...visitorRouteFragments, admin
 /** 菜单元数据：后台登录返回 role 后，由 filterMenuByRole 按角色过滤生成可见菜单。 */
 export const menuItems: MenuItem[] = [
   { id: 'home', title: '首页', path: '/home', roles: VISITOR_ROLES, pageId: 'V-00', icon: '首' },
-  { id: 'chat', title: '智能问答', path: '/chat', roles: VISITOR_ROLES, pageId: 'V-01', icon: '问' },
-  { id: 'route', title: '路线推荐', path: '/route', roles: VISITOR_ROLES, pageId: 'V-02', icon: '线' },
+  {
+    id: 'chat',
+    title: '智能问答',
+    path: '/chat',
+    roles: VISITOR_ROLES,
+    pageId: 'V-01',
+    icon: '问',
+  },
+  {
+    id: 'route',
+    title: '路线推荐',
+    path: '/route',
+    roles: VISITOR_ROLES,
+    pageId: 'V-02',
+    icon: '线',
+  },
   {
     id: 'admin',
     title: '后台管理',
@@ -131,11 +145,41 @@ export const menuItems: MenuItem[] = [
     pageId: 'A-02',
     icon: '管',
     children: [
-      { id: 'admin-documents', title: '文档管理', path: '/admin/documents', roles: ADMIN_ROLES, pageId: 'A-03' },
-      { id: 'admin-faqs', title: 'FAQ 管理', path: '/admin/faqs', roles: ADMIN_ROLES, pageId: 'A-04' },
-      { id: 'admin-conversations', title: '会话列表', path: '/admin/conversations', roles: ADMIN_ROLES, pageId: 'A-05' },
-      { id: 'admin-stats', title: '运营统计', path: '/admin/stats', roles: ADMIN_ROLES, pageId: 'A-07' },
-      { id: 'admin-config', title: '系统配置', path: '/admin/config', roles: ADMIN_ROLES, pageId: 'A-08' },
+      {
+        id: 'admin-documents',
+        title: '文档管理',
+        path: '/admin/documents',
+        roles: ADMIN_ROLES,
+        pageId: 'A-03',
+      },
+      {
+        id: 'admin-faqs',
+        title: 'FAQ 管理',
+        path: '/admin/faqs',
+        roles: ADMIN_ROLES,
+        pageId: 'A-04',
+      },
+      {
+        id: 'admin-conversations',
+        title: '会话列表',
+        path: '/admin/conversations',
+        roles: ADMIN_ROLES,
+        pageId: 'A-05',
+      },
+      {
+        id: 'admin-stats',
+        title: '运营统计',
+        path: '/admin/stats',
+        roles: ADMIN_ROLES,
+        pageId: 'A-07',
+      },
+      {
+        id: 'admin-config',
+        title: '系统配置',
+        path: '/admin/config',
+        roles: ADMIN_ROLES,
+        pageId: 'A-08',
+      },
     ],
   },
 ]

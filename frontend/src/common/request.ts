@@ -182,7 +182,11 @@ instance.interceptors.response.use(
       return body as unknown as AxiosResponse
     }
     if (body.code !== ErrorCode.SUCCESS) {
-      const error = new RequestError(body.code, body.message || defaultMessage(body.code), body.data)
+      const error = new RequestError(
+        body.code,
+        body.message || defaultMessage(body.code),
+        body.data,
+      )
       return Promise.reject(processError(error))
     }
     // 成功统一解包 Result.data，调用方无需再嵌套取值

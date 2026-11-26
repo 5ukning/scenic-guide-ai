@@ -11,9 +11,7 @@ const cards = [
     <div class="hero">
       <p class="hero__eyebrow">Scenic Guide AI</p>
       <h1 class="hero__title">景区智能导览客服系统</h1>
-      <p class="hero__desc">
-        前后端骨架已就绪。使用左侧菜单切换页面，顶栏会同步显示当前页面标题。
-      </p>
+      <p class="hero__desc">前后端骨架已就绪。使用左侧菜单切换页面，顶栏会同步显示当前页面标题。</p>
     </div>
     <div class="card-grid">
       <RouterLink v-for="card in cards" :key="card.path" class="card" :to="card.path">
