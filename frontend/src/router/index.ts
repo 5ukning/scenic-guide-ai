@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layout/MainLayout.vue'
+import { permissionGuard } from '@/common/permission'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -45,5 +46,8 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
 })
+
+// 全局登录与角色守卫：未登录跳 /login，角色不匹配的页面直接拦截
+router.beforeEach(permissionGuard)
 
 export default router
