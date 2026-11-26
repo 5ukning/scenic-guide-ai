@@ -1,0 +1,32 @@
+package com.scenic.guide.common;
+
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Converts exceptions to the unified Result body.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(BusinessException.class)
+    public Result<Void> handleBusinessException(BusinessException exception) {
+        return Result.fail(exception.getErrorCode(), exception.getMessage());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public Result<Void> handleValidationException(MethodArgumentNotValidException exception) {
+        FieldError fieldError = exception.getBindingResult().getFieldError();
+        String message = fieldError == null
+                ? ErrorCode.PARAM_ERROR.getMessage()
+                : fieldError.getField() + ": " + fieldError.getDefaultMessage();
+        return Result.fail(ErrorCode.PARAM_ERROR, message);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public Result<Void> handleException(Exception exception) {
+        return Result.fail(ErrorCode.INTERNAL_ERROR);
+    }
+}
