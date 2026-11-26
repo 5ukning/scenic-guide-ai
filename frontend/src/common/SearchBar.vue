@@ -85,7 +85,9 @@ const visibleItems = computed<SearchItem[]>(() =>
   collapsed.value ? props.items.slice(0, props.visibleCount) : props.items,
 )
 
-const collapsibleVisible = computed(() => props.collapsible && props.items.length > props.visibleCount)
+const collapsibleVisible = computed(
+  () => props.collapsible && props.items.length > props.visibleCount,
+)
 
 function snapshot(): SearchValues {
   return { ...form }
@@ -153,7 +155,9 @@ function toggleCollapsed(): void {
     </el-form-item>
 
     <el-form-item label-width="0" class="search-bar__actions">
-      <el-button type="primary" :loading="loading" @click="handleSearch">{{ searchText }}</el-button>
+      <el-button type="primary" :loading="loading" @click="handleSearch">{{
+        searchText
+      }}</el-button>
       <el-button :disabled="loading" @click="handleReset">{{ resetText }}</el-button>
       <el-button v-if="collapsibleVisible" link type="primary" @click="toggleCollapsed">
         {{ collapsed ? '展开' : '收起' }}

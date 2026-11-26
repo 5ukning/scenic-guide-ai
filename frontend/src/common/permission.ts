@@ -1,16 +1,7 @@
-import type {
-  NavigationGuardWithThis,
-  RouteLocationNormalized,
-  RouteRecordRaw,
-} from 'vue-router'
+import type { NavigationGuardWithThis, RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
 import { LOGIN_PATH, TOKEN_STORAGE_KEY } from './request'
 import { showToast } from './toast'
-import {
-  type AppRole,
-  type AppRouteMeta,
-  filterRoutesByRole,
-  routeFragments,
-} from './routes'
+import { type AppRole, type AppRouteMeta, filterRoutesByRole, routeFragments } from './routes'
 
 export const ROLE_STORAGE_KEY = 'role'
 

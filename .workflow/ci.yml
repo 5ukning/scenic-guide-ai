@@ -1,0 +1,74 @@
+version: '1.0'
+name: scenic-guide-ci
+displayName: 'Scenic-Guide CI：install → lint → build → test'
+stages:
+  - stage:
+    name: frontend-stage
+    displayName: '前端：install → lint → build → test'
+    steps:
+      - step: build@nodejs
+        name: frontend-ci
+        displayName: '前端 install / lint / build / test'
+        commands:
+          - |
+            set -e
+            echo "== 准备前端基础工具 =="
+            apt-get update -qq && apt-get install -y -qq curl xz-utils ca-certificates >/dev/null 2>&1 || true
+            echo "== 安装 Node 24.22.3 =="
+            export NODE_DIR=/opt/node-v24
+            if [ ! -x "$NODE_DIR/bin/npm" ]; then
+              curl -fsSL https://npmmirror.com/mirrors/node/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o /tmp/node24.tar.xz
+              mkdir -p "$NODE_DIR"
+              tar -xJf /tmp/node24.tar.xz -C "$NODE_DIR" --strip-components=1
+            fi
+            export PATH="$NODE_DIR/bin:$PATH"
+            node -v
+            npm -v
+            npm config set registry https://registry.npmmirror.com
+            cd frontend
+            npm ci --replace-registry-host=always
+            npm run lint
+            npm run format:check
+            npm run build
+            npm run test
+  - stage:
+    name: backend-stage
+    displayName: '后端：install → lint → build → test'
+    steps:
+      - step: build@maven
+        name: backend-ci
+        displayName: '后端 install / lint / spotless / build / test'
+        jdkVersion: 17
+        commands:
+          - |
+            set -e
+            echo "== 准备后端基础工具 =="
+            apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null 2>&1 || true
+            echo "== 安装 Maven 3.9.9 =="
+            export MAVEN_DIR=/opt/maven-3.9
+            if [ ! -x "$MAVEN_DIR/bin/mvn" ]; then
+              curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz -o /tmp/maven.tgz
+              mkdir -p "$MAVEN_DIR"
+              tar -xzf /tmp/maven.tgz -C "$MAVEN_DIR" --strip-components=1
+            fi
+            export PATH="$MAVEN_DIR/bin:$PATH"
+            mkdir -p ~/.m2
+            echo '<settings><mirrors><mirror><id>aliyun</id><mirrorOf>central</mirrorOf><url>https://maven.aliyun.com/repository/public</url></mirror></mirrors></settings>' > ~/.m2/settings.xml
+            mvn -v
+            cd backend
+            mvn -B dependency:go-offline
+            mvn -B spotless:check
+            mvn -B -DskipTests package
+            mvn -B test
+triggers:
+  push:
+    branches:
+      prefix:
+        - dev
+        - main
+        - feature/
+  pr:
+    branches:
+      precise:
+        - dev
+        - main

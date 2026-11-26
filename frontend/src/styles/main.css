@@ -1,5 +1,5 @@
 :root {
-  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
   color: #1f2937;
   background: #f5f7fa;
   font-synthesis: none;
@@ -32,7 +32,9 @@ a {
   flex-direction: column;
   background: #14233c;
   color: #e6edf7;
-  transition: flex-basis 0.2s ease, width 0.2s ease;
+  transition:
+    flex-basis 0.2s ease,
+    width 0.2s ease;
 }
 
 .layout--collapsed .sidebar {
@@ -76,7 +78,9 @@ a {
   padding: 10px 12px;
   border-radius: 8px;
   color: #b9c6d8;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .sidebar__link:hover {
@@ -213,7 +217,9 @@ a {
   border: 1px solid #e5e9f0;
   border-radius: 12px;
   background: #fff;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .card:hover {

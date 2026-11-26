@@ -11,9 +11,7 @@ const appTitle = import.meta.env.VITE_APP_TITLE
 
 <template>
   <header class="header">
-    <button class="header__toggle" type="button" @click="appStore.toggleSidebar()">
-      ☰
-    </button>
+    <button class="header__toggle" type="button" @click="appStore.toggleSidebar()">☰</button>
     <span class="header__title">{{ title }}</span>
     <span class="header__spacer" />
     <span class="header__app">{{ appTitle }}</span>

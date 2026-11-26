@@ -73,7 +73,11 @@ function scheduleRemoval(node: HTMLElement, duration: number): void {
  * 展示一条轻提示。
  * 相同文案并发出现时只保留一条并重置计时，避免批量请求失败刷屏。
  */
-export function showToast(message: string, type: ToastType = 'info', duration = DEFAULT_DURATION): void {
+export function showToast(
+  message: string,
+  type: ToastType = 'info',
+  duration = DEFAULT_DURATION,
+): void {
   const container = ensureContainer()
   const text = typeof message === 'string' ? message.trim() : ''
   if (!container || !text) return
