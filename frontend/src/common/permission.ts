@@ -67,8 +67,19 @@ function metaOf(to: RouteLocationNormalized): AppRouteMeta {
   return (to.meta ?? {}) as unknown as AppRouteMeta
 }
 
-/** 路由守卫片段：供框架负责人在全局 router 上 beforeEach 注册。 */
+/**
+ * 路由守卫片段：供框架负责人在全局 router 上 beforeEach 注册。
+ *
+ * 注意：本守卫只做交互层兜底，role 存于 localStorage 可被篡改，
+ * 真实权限一律以后端返回的 403（ErrorCode.FORBIDDEN）为准。
+ */
 export const permissionGuard: NavigationGuardWithThis<undefined> = (to, _from, next) => {
+  // 登录页必须无条件放行：全局 /login 路由不带 meta.public，
+  // 若在此拦截，未登录时会形成「跳登录 → 又被拦截 → 再跳登录」的死循环。
+  if (to.path === LOGIN_PATH) {
+    next()
+    return
+  }
   const meta = metaOf(to)
   if (meta.public === true) {
     next()

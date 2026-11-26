@@ -27,7 +27,16 @@ export interface MenuItem {
 
 /**
  * 路由注册片段：只导出，不在此注册 router。
- * 合并方式：由框架负责人替换全局路由中的同名记录，并将 adminRouteFragment.children 并入 /admin。
+ *
+ * 合并清单（框架负责人按此并入 router/index.ts）：
+ * 1. 下列 path 为绝对路径，并入 MainLayout 的 children 时需去掉前缀斜杠：
+ *    '/home' → 'home'、'/chat' → 'chat'、'/route' → 'route'、'/route/:id' → 'route/:id'；
+ *    adminRouteFragment 同理改为 'admin'，其 children 改为 'admin/documents' 等相对路径。
+ * 2. name 与全局既有记录重名（home / chat / route / admin），须替换原记录而非追加，
+ *    避免 vue-router 重复 name 告警。
+ * 3. '/home' 在全局指向 HomeView.vue，片段内是占位组件，合并时保留 HomeView，不要覆盖。
+ * 4. 合并后在 router 实例上注册 `router.beforeEach(permissionGuard)`（见 ./permission.ts）。
+ * 5. Sidebar 侧的硬编码菜单需替换为 `<Menu />`（见 ./Menu.vue），否则菜单不随角色变化。
  */
 export const visitorRouteFragments: RouteRecordRaw[] = [
   {
@@ -143,9 +152,12 @@ export function filterRoutesByRole(
     const meta = source.meta as AppRouteMeta | undefined
     if (meta?.public !== true && (!role || !meta?.roles?.includes(role))) continue
     if (source.children?.length) {
+      const children = filterRoutesByRole(source.children, role)
+      // 子路由全部被裁剪时，父路由不再保留，避免生成只能进入空白页的入口
+      if (children.length === 0) continue
       result.push({
         ...source,
-        children: filterRoutesByRole(source.children, role),
+        children,
       } as RouteRecordRaw)
     } else {
       result.push(route)
