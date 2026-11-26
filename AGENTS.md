@@ -1,7 +1,7 @@
 # 项目约定（团队与 AI 共同遵守）
 
 > **文档版本**：`v0.1.0-SNAPSHOT`
-> **最后更新**：2026-11-25
+> **最后更新**：2026-11-26
 
 > 本文件随仓库分发，是团队与 AI 共同遵守的开发约定：既定义 **AI 编码工具的行为边界**，也包含 Git 流程与提交规范。团队分工见 `README.md` 与团队共享文档。
 
@@ -132,6 +132,9 @@ feature/<模块>-<简述>  ── 单人任务分支，从 dev 切出，做完 P
 
 ### 6.5 日常协作约定
 
+- **新任务先切分支**：每开发一个新任务（含代码开发与文档修改），若符合规范，先从最新 `dev` 切出 `feature/<模块>-<简述>` 分支；文档修改使用 `feature/docs-<简述>`。切分支前必须先把本地 `dev` 更新到与远端一致（如 `git fetch origin` 后 `git pull --ff-only origin dev`），确保基于最新 `dev`；禁止直接在 `dev` / `main` 上修改文档。
+- **推送后提醒 PR**：feature 分支每次推送成功后，AI 提醒开发者到网页手动提 PR 回 `dev`；AI 不得代为创建、编辑、合并或审核 PR（见 6.6）。
+- **合并后提醒更新 dev**：PR 合并回 `dev` 后，AI 提醒开发者及时拉取/更新本地 `dev`，保证下次切分支基于最新 `dev`。
 - **同步上游**：feature 分支落后 `dev` 时，用 `git fetch origin && git rebase origin/dev` 同步，保持线性历史；rebase 只作用于本地 feature 分支，不改 `dev` / `main`。
 - **禁止强推保护分支**：任何情况下不得对 `main` / `dev` 使用 `git push --force` 或 `git push -f`；feature 分支 rebase 后如需更新远端，用 `git push --force-with-lease`。
 - **PR 合并方式**：feature → `dev`、`dev` → `main` 统一用 squash merge，把多个提交压成一个，历史干净、便于回溯。
@@ -187,3 +190,4 @@ feature/<模块>-<简述>  ── 单人任务分支，从 dev 切出，做完 P
 | `v0.1.0-SNAPSHOT` | 2026-11-25 | 上下文文档改为`doc/`：`docs/agent-context/` 三册与 `docs/` 已移除，AI 开工前按任务通读 `doc/` 下文档                                    |
 | `v0.1.0-SNAPSHOT` | 2026-11-25 | 新增 `doc/` 只读约束：开发者命令修改时需二次提醒                                                                                         |
 | `v0.1.0-SNAPSHOT` | 2026-11-25 | 6.4 提交信息新增中文约束：`<说明>` 统一用中文，类型前缀沿用英文 conventional commit 标识；自检新增对应检查项                              |
+| `v0.1.0-SNAPSHOT` | 2026-11-26 | 6.5 新增代码与文档任务均从最新 dev 切分支、推送后提醒 PR、合并后提醒拉取 dev                                                              |
