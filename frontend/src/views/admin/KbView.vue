@@ -98,7 +98,12 @@ async function handleConfirm() {
 }
 
 async function handleDelete(row: FaqItem) {
-  await ElMessageBox.confirm(`确定删除「${row.question}」吗？`, '删除确认', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确定删除「${row.question}」吗？`, '删除确认', { type: 'warning' })
+  } catch {
+    // 用户取消删除：ElMessageBox.confirm 拒绝，直接返回，不进入删除流程
+    return
+  }
   await deleteFaq(row.id)
   showToast('删除成功', 'success')
   await loadFaqs()
