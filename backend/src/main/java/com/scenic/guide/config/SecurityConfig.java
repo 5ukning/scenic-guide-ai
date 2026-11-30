@@ -49,7 +49,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/visitor/login", "/api/admin/login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "OPERATOR")
+                        .requestMatchers("/api/admin/**", "/api/knowledge/**").hasAnyRole("ADMIN", "OPERATOR")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) ->
