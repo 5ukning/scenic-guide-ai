@@ -43,7 +43,7 @@ export const visitorRouteFragments: RouteRecordRaw[] = [
     path: '/home',
     name: 'home',
     component: PlaceholderView,
-    meta: { title: '首页', pageId: 'V-00', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+    meta: { title: '首页', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
     path: '/chat',
@@ -120,7 +120,7 @@ export const routeFragments: RouteRecordRaw[] = [...visitorRouteFragments, admin
 
 /** 菜单元数据：后台登录返回 role 后，由 filterMenuByRole 按角色过滤生成可见菜单。 */
 export const menuItems: MenuItem[] = [
-  { id: 'home', title: '首页', path: '/home', roles: VISITOR_ROLES, pageId: 'V-00', icon: '首' },
+  { id: 'home', title: '首页', path: '/home', roles: VISITOR_ROLES, pageId: 'V-01', icon: '首' },
   {
     id: 'chat',
     title: '智能问答',
