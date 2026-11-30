@@ -1,9 +1,22 @@
 <script setup lang="ts">
-const cards = [
-  { path: '/chat', title: '智能问答', desc: '基于知识库的讲解问答与多轮对话' },
-  { path: '/route', title: '路线推荐', desc: '按兴趣标签获取个性化游览路线' },
-  { path: '/admin', title: '后台管理', desc: '文档、FAQ、会话与运营统计管理' },
-]
+import { computed } from 'vue'
+import { ADMIN_ROLES, getCurrentRole } from '@/common'
+
+const isAdmin = computed(() => {
+  const role = getCurrentRole()
+  return role != null && ADMIN_ROLES.includes(role)
+})
+
+const cards = computed(() => {
+  const items = [
+    { path: '/chat', title: '智能问答', desc: '基于知识库的讲解问答与多轮对话' },
+    { path: '/route', title: '路线推荐', desc: '按兴趣标签获取个性化游览路线' },
+  ]
+  if (isAdmin.value) {
+    items.push({ path: '/admin', title: '后台管理', desc: '文档、FAQ、会话与运营统计管理' })
+  }
+  return items
+})
 </script>
 
 <template>

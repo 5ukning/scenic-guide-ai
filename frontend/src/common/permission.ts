@@ -1,7 +1,13 @@
 import type { NavigationGuardWithThis, RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
 import { LOGIN_PATH, TOKEN_STORAGE_KEY } from './request'
 import { showToast } from './toast'
-import { type AppRole, type AppRouteMeta, filterRoutesByRole, routeFragments } from './routes'
+import {
+  ADMIN_ROLES,
+  type AppRole,
+  type AppRouteMeta,
+  filterRoutesByRole,
+  routeFragments,
+} from './routes'
 
 export const ROLE_STORAGE_KEY = 'role'
 
@@ -58,6 +64,11 @@ function metaOf(to: RouteLocationNormalized): AppRouteMeta {
   return (to.meta ?? {}) as unknown as AppRouteMeta
 }
 
+/** 角色不匹配时的回退页：管理员回后台，游客回首页，避免 next(false) 造成白屏。 */
+function fallbackPathForRole(role: AppRole | null): string {
+  return role && ADMIN_ROLES.includes(role) ? '/admin' : '/home'
+}
+
 /**
  * 路由守卫片段：供框架负责人在全局 router 上 beforeEach 注册。
  *
@@ -84,7 +95,7 @@ export const permissionGuard: NavigationGuardWithThis<undefined> = (to, _from, n
   const allowed = meta.roles
   if (allowed && allowed.length > 0 && (!role || !allowed.includes(role))) {
     showToast('没有权限访问该页面', 'warning')
-    next(false)
+    next({ path: fallbackPathForRole(role) })
     return
   }
   next()
