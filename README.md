@@ -52,27 +52,31 @@
 
 ```text
 scenic-guide-ai/
-├── backend/（待创建）               # Spring Boot 后端
-│   └── src/main/java/<包名>/
-│       ├── common/                  # 统一返回体、异常、分页、配置
+├── backend/                         # Spring Boot 后端
+│   └── src/main/java/com/scenic/guide/
+│       ├── common/                  # 统一返回体 Result、分页 PageResult、错误码、异常
+│       ├── config/                  # 全局配置：MybatisPlusConfig / SecurityConfig
+│       ├── security/                # JWT 鉴权：JwtUtil / JwtAuthenticationFilter
 │       └── modules/                 # 按业务模块纵切
-│           ├── knowledge/           # M1 知识库管理
+│           ├── knowledge/           # M1 知识库管理（FAQ 样板链路）
 │           ├── chat/                # M2 智能问答
 │           ├── route/               # M3 路线推荐
 │           ├── stats/               # M4 会话与统计
-│           └── admin/               # M5 后台管理
-├── frontend/（待创建）              # Vue3 前端
+│           └── admin/               # M5 后台管理（登录 / 退出）
+├── frontend/                        # Vue3 前端
 │   └── src/
 │       ├── views/<模块名>/          # 页面只放对应模块目录
 │       ├── api/<模块名>.ts          # 接口只放对应模块文件
+│       ├── common/                  # 公共组件（TablePage 等），由指定 owner 维护
+│       ├── layout/                  # MainLayout / MainHeader / Sidebar
 │       ├── router/                  # 由组长统一维护
-│       └── common/                  # 公共组件，由指定 owner 维护
-├── doc/                             # 需求 / 设计 / 测试材料（本地草稿，被 .gitignore 排除）
+│       └── stores/                  # Pinia 状态（app）
+├── doc/                             # 需求 / 设计 / 测试材料
 │   ├── 00-题目要求/                 # 题目要求与评分标准
 │   ├── 01-需求/                     # 需求文档
 │   ├── 02-概要设计/                 # 概要、非功能、技术栈说明
 │   ├── 03-前端设计/                 # 页面编号、原型与截图
-│   ├── 03-协作/                     # 开发任务文档
+│   ├── 03-协作/                     # 开发任务文档、骨架冻结记录
 │   ├── 04-后端设计/                 # 后端与功能设计
 │   ├── 05-接口设计/                 # 接口约定（字段以 api.yaml 为准）
 │   ├── 06-数据库设计/               # 12 张表与 ER 关系
@@ -81,15 +85,15 @@ scenic-guide-ai/
 │   ├── 09-测试/                     # 测试计划、用例与报告
 │   └── 99-归档/                     # 旧版归档
 ├── api.yaml                         # 全组接口契约（OpenAPI 3.0），纳入 Git
-├── sql/（待创建）
-│   ├── migration/                   # Flyway 迁移脚本
+├── sql/
+│   ├── migration/                   # Flyway 迁移脚本（只新增不改历史）
 │   └── seed/                        # 种子数据脚本
-├── docker-compose.yml（待创建）     # 一键启动入口（骨架阶段补齐）
+├── docker-compose.yml               # 一键启动入口
 ├── AGENTS.md                        # AI 编码边界规则
 └── README.md
 ```
 
-> 注意：仓库已无 `docs/`；需求 / 设计 / 测试材料统一放在 `doc/`（单数），该目录被 `.gitignore` 排除，仅作本地材料，不纳入版本库。接口契约固定放在仓库根目录 `api.yaml`，随仓库分发，禁止另建副本。
+> 注意：接口契约固定放在仓库根目录 `api.yaml`，随仓库分发，禁止另建副本；迁移脚本只新增，命名 `V<日期><序号>__<说明>.sql`。骨架、公共能力、路由注册与目录边界的冻结基线见 `doc/03-协作/骨架冻结记录.md`。
 
 ---
 
