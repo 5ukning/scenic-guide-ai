@@ -25,7 +25,7 @@ const hotQuestions = [
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.push('/admin')">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.push('/admin')">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <div class="spacer"></div>
@@ -38,6 +38,7 @@ const hotQuestions = [
           v-for="(period, index) in periods"
           :key="period"
           class="period-tab"
+          type="button"
           :class="{ on: activePeriod === index }"
           @click="activePeriod = index"
         >
@@ -55,7 +56,7 @@ const hotQuestions = [
         <div class="label"><span>{{ item.label }}</span><span>{{ item.count }}</span></div>
         <div class="bar-track"><div class="bar-fill" :style="{ width: item.width }"></div></div>
       </div>
-      <button class="btn outline sm" @click="router.push('/admin/stats/sessions')">查看会话记录</button>
+      <button class="btn outline sm" type="button" @click="router.push('/admin/stats/sessions')">查看会话记录</button>
     </div>
   </section>
 </template>

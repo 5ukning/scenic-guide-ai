@@ -21,6 +21,6 @@ const router = useRouter()
       <h3>AI 回答仅供参考</h3>
       <p>导览内容由 AI 生成，开放时间、票价与路线以景区现场公告为准，请合理安排行程。</p>
     </div>
-    <button class="btn primary welcome-btn" @click="router.push('/chat')">开启导览</button>
+    <button class="btn primary welcome-btn" type="button" @click="router.push('/chat')">开启导览</button>
   </section>
 </template>

@@ -113,7 +113,7 @@ async function handleDelete(row: FaqItem) {
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.push('/admin')">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.push('/admin')">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <div class="spacer"></div>
@@ -122,8 +122,8 @@ async function handleDelete(row: FaqItem) {
     </div>
 
     <div class="kb-tabs">
-      <button class="kb-tab" :class="{ active: activeTab === 'doc' }" @click="switchTab('doc')">文档管理</button>
-      <button class="kb-tab" :class="{ active: activeTab === 'faq' }" @click="switchTab('faq')">FAQ 管理</button>
+      <button class="kb-tab" type="button" :class="{ active: activeTab === 'doc' }" @click="switchTab('doc')">文档管理</button>
+      <button class="kb-tab" type="button" :class="{ active: activeTab === 'faq' }" @click="switchTab('faq')">FAQ 管理</button>
     </div>
 
     <!-- 文档管理 -->
@@ -134,7 +134,7 @@ async function handleDelete(row: FaqItem) {
         <div><strong>{{ faqEnabledCount || 56 }}</strong><span>FAQ</span></div>
       </div>
       <div class="kb-actions">
-        <button class="btn outline" @click="showToast('上传文档')">上传文档</button>
+        <button class="btn outline" type="button" @click="showToast('上传文档')">上传文档</button>
       </div>
       <div class="route-section-title" style="margin-top: 0">文档列表</div>
       <div v-for="doc in docs" :key="doc.name" class="kb-doc" @click="router.push('/admin/kb/edit')">
@@ -155,8 +155,8 @@ async function handleDelete(row: FaqItem) {
         <div><strong>{{ faqs.length - faqEnabledCount }}</strong><span>已停用</span></div>
       </div>
       <div class="kb-actions">
-        <button class="btn outline" @click="openCreate">新增 FAQ</button>
-        <button class="btn outline" @click="showToast('批量导入 FAQ')">批量导入</button>
+        <button class="btn outline" type="button" @click="openCreate">新增 FAQ</button>
+        <button class="btn outline" type="button" @click="showToast('批量导入 FAQ')">批量导入</button>
       </div>
       <div class="route-section-title" style="margin-top: 0">FAQ 列表</div>
       <div v-if="faqLoading" class="empty" style="padding: 30px 0"><p style="font-size: 14px">加载中…</p></div>

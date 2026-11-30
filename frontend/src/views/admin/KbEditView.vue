@@ -24,7 +24,7 @@ function remove() {
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.push('/admin/kb')">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.push('/admin/kb')">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <div class="spacer"></div>
@@ -45,7 +45,7 @@ function remove() {
         <input v-model="sliceStatus" readonly />
       </div>
     </div>
-    <button class="btn primary" @click="save">保存修改</button>
-    <button class="btn outline danger" style="margin-top: 10px" @click="remove">删除文档</button>
+    <button class="btn primary" type="button" @click="save">保存修改</button>
+    <button class="btn outline danger" type="button" style="margin-top: 10px" @click="remove">删除文档</button>
   </section>
 </template>
