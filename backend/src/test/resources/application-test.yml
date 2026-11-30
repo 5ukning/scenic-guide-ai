@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    # 测试专用内存库，脱离外部 MySQL，保证 mvn test 开箱即用、CI 可复现。
+    url: jdbc:h2:mem:scenic_guide;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  flyway:
+    enabled: false
+
+jwt:
+  secret: test-secret-key-0123456789abcdef
+
+logging:
+  level:
+    com.scenic.guide: DEBUG
