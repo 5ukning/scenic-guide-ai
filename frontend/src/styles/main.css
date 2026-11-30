@@ -63,6 +63,73 @@ button {
   }
 }
 
+/* 平板端（≥768px）：容器加宽，页面内边距加大，状态栏隐藏，卡片支持悬停反馈 */
+@media (min-width: 768px) {
+  .app {
+    max-width: 640px;
+  }
+
+  .statusbar {
+    display: none;
+  }
+
+  .page {
+    padding: 0 32px 32px;
+  }
+
+  .admin-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .admin-card,
+  .route-card,
+  .kb-doc,
+  .faq-item,
+  .conv-item {
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s;
+  }
+
+  .admin-card:hover,
+  .route-card:hover,
+  .kb-doc:hover,
+  .faq-item:hover,
+  .conv-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(16, 24, 40, 0.08);
+  }
+
+  .btn:hover {
+    filter: brightness(0.97);
+  }
+
+  .btn.primary:hover {
+    filter: brightness(1.03);
+  }
+}
+
+/* 桌面端（≥1024px）：容器进一步加宽，管理员网格升级为三列，字号整体上调 */
+@media (min-width: 1024px) {
+  .app {
+    max-width: 720px;
+  }
+
+  .page {
+    padding: 0 40px 40px;
+  }
+
+  html {
+    font-size: 16px;
+  }
+
+  .admin-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .stat-cards {
+    gap: 16px;
+  }
+}
+
 /* 状态栏（装饰，对齐原型） */
 .statusbar {
   display: flex;
