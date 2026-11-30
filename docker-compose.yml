@@ -31,6 +31,7 @@ services:
       DB_URL: ${DB_URL:?请在 .env 设置 DB_URL}
       DB_USERNAME: ${DB_USERNAME:?请在 .env 设置 DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 设置至少 32 字节的 JWT_SECRET}
       TZ: Asia/Shanghai
     ports:
       - '${BACKEND_PORT:-8080}:8080'
