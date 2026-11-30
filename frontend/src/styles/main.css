@@ -845,7 +845,6 @@ button {
   padding: 18px;
   margin: 10px 0 24px;
 }
-
 .admin-welcome h2 {
   font-size: 18px;
   font-weight: 700;
@@ -860,10 +859,9 @@ button {
 
 .admin-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
-
 .admin-card {
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -903,7 +901,8 @@ button {
 
 /* 统计卡片 */
 .stat-cards {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 10px;
   margin-bottom: 24px;
 }
