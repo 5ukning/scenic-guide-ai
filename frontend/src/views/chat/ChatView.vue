@@ -24,10 +24,18 @@ const sessions = [
   { title: '亲子游览路线', archived: true },
 ]
 
+// 空态示例问题：点击即发送，降低首次使用门槛
+const quickQuestions = ['景区几点开放？', '有什么推荐路线？', '门票怎么预约？']
+
 function scrollToBottom() {
   nextTick(() => {
     threadRef.value?.scrollTo({ top: threadRef.value.scrollHeight })
   })
+}
+
+function askQuestion(question: string) {
+  input.value = question
+  sendMsg()
 }
 
 function sendMsg() {
@@ -80,12 +88,23 @@ function toggleSearch() {
     <div ref="threadRef" class="chat-thread" :class="{ 'has-msg': messages.length > 0 }">
       <div v-if="messages.length === 0" class="empty">
         <div class="logo tiny">
-          <svg viewBox="0 0 64 64">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
             <path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor" />
             <path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
           </svg>
         </div>
         <p>你好，让我带你逛景区吧</p>
+        <div class="quick-questions">
+          <button
+            v-for="question in quickQuestions"
+            :key="question"
+            class="quick-question"
+            type="button"
+            @click="askQuestion(question)"
+          >
+            {{ question }}
+          </button>
+        </div>
       </div>
       <div
         v-for="(msg, index) in messages"

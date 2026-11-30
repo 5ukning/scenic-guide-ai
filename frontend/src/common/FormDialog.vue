@@ -14,6 +14,7 @@ const props = withDefaults(
     modelValue: boolean
     title: string
     model: Record<string, unknown>
+    // eslint-disable-next-line vue/require-default-prop -- rules 可选，未传时表单不校验
     rules?: FormRules
     width?: string
     labelWidth?: string
@@ -24,6 +25,7 @@ const props = withDefaults(
     closeOnClickModal?: boolean
     destroyOnClose?: boolean
     /** 校验通过后的业务前置判断，返回 false 则不触发 confirm */
+    // eslint-disable-next-line vue/require-default-prop -- beforeConfirm 可选回调，无需默认值
     beforeConfirm?: () => boolean | Promise<boolean>
   }>(),
   {
