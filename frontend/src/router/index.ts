@@ -1,46 +1,116 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import MainLayout from '@/layout/MainLayout.vue'
 import { permissionGuard } from '@/common/permission'
-import { adminRouteFragment, visitorRouteFragments } from '@/common/routes'
-import HomeView from '@/views/HomeView.vue'
-import AdminHome from '@/views/admin/AdminHome.vue'
+import { ADMIN_ROLES, VISITOR_ROLES, type AppRouteMeta } from '@/common'
 
 /**
- * 合并 routes.ts 的路由片段（见 common/routes.ts 顶部「合并清单」）：
- *  - 片段 path 为绝对路径，并入 MainLayout children 时去掉前缀斜杠；
- *  - home 保留 HomeView（片段内为占位组件）；
- *  - admin 概览（admin-home）替换为 AdminHome；
- *  - 其余沿用片段（含 roles meta，供 permissionGuard 按角色拦截）。
+ * 路由对齐 doc/03-前端设计/assets/prototype.html 的跳转关系：
+ * - 游客端：/login → /account → /welcome → /chat（Tab 切 /route，历史抽屉 → /settings）
+ * - 管理端：/login → /account → /admin（知识库 / 路线配置 / 欢迎语配置 / 运营统计）
+ * 未登录跳 /login，越权按角色回退（见 permissionGuard）。
  */
-function toChild(route: RouteRecordRaw): RouteRecordRaw {
-  return { ...route, path: route.path.replace(/^\//, '') } as RouteRecordRaw
-}
-
-const adminChildren: RouteRecordRaw[] = (adminRouteFragment.children ?? []).map((child) =>
-  child.name === 'admin-home' ? ({ ...child, component: AdminHome } as RouteRecordRaw) : child,
-)
-
-const mainChildren: RouteRecordRaw[] = [
-  { path: '', redirect: '/home' },
-  ...visitorRouteFragments.map((fragment) =>
-    fragment.name === 'home'
-      ? toChild({ ...fragment, component: HomeView } as RouteRecordRaw)
-      : toChild(fragment),
-  ),
-  { ...adminRouteFragment, path: 'admin', children: adminChildren } as RouteRecordRaw,
-]
-
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    component: MainLayout,
-    children: mainChildren,
+    redirect: () => {
+      try {
+        const role = localStorage.getItem('role')
+        if (role === 'ADMIN' || role === 'OPERATOR') return '/admin'
+        if (role === 'VISITOR') return '/welcome'
+      } catch {
+        // 隐私模式 localStorage 不可用，回登录页
+      }
+      return '/login'
+    },
   },
   {
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
     meta: { title: '登录' },
+  },
+  {
+    path: '/account',
+    name: 'account',
+    component: () => import('@/views/AccountView.vue'),
+    meta: { title: '账号登录' },
+  },
+  {
+    path: '/welcome',
+    name: 'welcome',
+    component: () => import('@/views/WelcomeView.vue'),
+    meta: { title: '欢迎', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/chat',
+    name: 'chat',
+    component: () => import('@/views/chat/ChatView.vue'),
+    meta: { title: '智能问答', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/route',
+    name: 'route',
+    component: () => import('@/views/route/RouteListView.vue'),
+    meta: { title: '路线推荐', pageId: 'V-02', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/route/:id',
+    name: 'route-detail',
+    component: () => import('@/views/route/RouteDetailView.vue'),
+    meta: { title: '路线详情', pageId: 'V-03', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/settings',
+    name: 'settings',
+    component: () => import('@/views/SettingsView.vue'),
+    meta: { title: '设置', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin',
+    name: 'admin',
+    component: () => import('@/views/admin/AdminHomeView.vue'),
+    meta: { title: '管理后台', pageId: 'A-02', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/kb',
+    name: 'admin-kb',
+    component: () => import('@/views/admin/KbView.vue'),
+    meta: { title: '知识库管理', pageId: 'A-03', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/kb/edit',
+    name: 'admin-kb-edit',
+    component: () => import('@/views/admin/KbEditView.vue'),
+    meta: { title: '编辑文档', pageId: 'A-03', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/route-config',
+    name: 'admin-route-config',
+    component: () => import('@/views/admin/RouteConfigView.vue'),
+    meta: { title: '路线配置', pageId: 'A-08', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/welcome-config',
+    name: 'admin-welcome-config',
+    component: () => import('@/views/admin/WelcomeConfigView.vue'),
+    meta: { title: '欢迎语配置', pageId: 'A-08', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/stats',
+    name: 'admin-stats',
+    component: () => import('@/views/admin/StatsView.vue'),
+    meta: { title: '运营统计', pageId: 'A-07', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/stats/sessions',
+    name: 'admin-stats-sessions',
+    component: () => import('@/views/admin/StatsSessionsView.vue'),
+    meta: { title: '会话记录', pageId: 'A-05', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/stats/detail',
+    name: 'admin-stats-detail',
+    component: () => import('@/views/admin/StatsDetailView.vue'),
+    meta: { title: '消息详情', pageId: 'A-06', roles: ADMIN_ROLES } satisfies AppRouteMeta,
   },
 ]
 
@@ -49,7 +119,6 @@ const router = createRouter({
   routes,
 })
 
-// 全局登录与角色守卫：未登录跳 /login，角色不匹配的页面直接拦截
 router.beforeEach(permissionGuard)
 
 export default router

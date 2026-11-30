@@ -1,0 +1,167 @@
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { showToast } from '@/common'
+
+const router = useRouter()
+
+interface Msg {
+  role: 'user' | 'ai'
+  text: string
+}
+
+const messages = ref<Msg[]>([])
+const input = ref('')
+const deepMode = ref(false)
+const searchMode = ref(false)
+const drawerOpen = ref(false)
+const threadRef = ref<HTMLElement | null>(null)
+
+// 历史会话为展示数据；正式历史列表见 M2 会话接口
+const sessions = [
+  { title: '景区开放时间', archived: false },
+  { title: '索道购票咨询', archived: false },
+  { title: '亲子游览路线', archived: true },
+]
+
+function scrollToBottom() {
+  nextTick(() => {
+    threadRef.value?.scrollTo({ top: threadRef.value.scrollHeight })
+  })
+}
+
+function sendMsg() {
+  const text = input.value.trim()
+  if (!text) return
+  messages.value.push({ role: 'user', text })
+  input.value = ''
+  // 展示回复：正式接入 GET /api/chat 后替换
+  messages.value.push({
+    role: 'ai',
+    text: '（示例）已收到你的问题，这里展示景区智能导览的回答位置，来源标注与多轮追问将在接入问答接口后呈现。',
+  })
+  scrollToBottom()
+}
+
+function newChat() {
+  messages.value = []
+  showToast('已新建对话', 'success')
+}
+
+function toggleDeep() {
+  deepMode.value = !deepMode.value
+}
+
+function toggleSearch() {
+  searchMode.value = !searchMode.value
+}
+</script>
+
+<template>
+  <section class="page">
+    <div class="main-tabs">
+      <button class="main-tab active">对话</button>
+      <button class="main-tab" @click="router.push('/route')">查看推荐路线</button>
+    </div>
+
+    <div class="topbar">
+      <button class="icon-btn" aria-label="历史对话" @click="drawerOpen = true">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <div class="spacer"></div>
+      <button class="icon-btn" aria-label="声音开关" @click="showToast('声音开关已切换')">
+        <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>
+      </button>
+      <button class="icon-btn" aria-label="新建对话" @click="newChat">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
+      </button>
+    </div>
+
+    <div ref="threadRef" class="chat-thread" :class="{ 'has-msg': messages.length > 0 }">
+      <div v-if="messages.length === 0" class="empty">
+        <div class="logo tiny">
+          <svg viewBox="0 0 64 64">
+            <path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor" />
+            <path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <p>你好，让我带你逛景区吧</p>
+      </div>
+      <div
+        v-for="(msg, index) in messages"
+        :key="index"
+        class="bubble"
+        :class="msg.role"
+      >
+        {{ msg.text }}
+      </div>
+    </div>
+
+    <div class="composer">
+      <input
+        v-model="input"
+        placeholder="发消息或按住说话"
+        @keydown.enter="sendMsg"
+      />
+      <div class="composer-tools">
+        <button class="tag" :class="{ on: deepMode }" @click="toggleDeep">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          深度讲解
+        </button>
+        <button class="tag" :class="{ on: searchMode }" @click="toggleSearch">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+          </svg>
+          知识库检索
+        </button>
+        <div class="spacer"></div>
+        <button class="round-btn" aria-label="更多功能" @click="showToast('更多功能')">
+          <svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" /></svg>
+        </button>
+        <button class="round-btn" aria-label="语音输入" @click="showToast('语音输入')">
+          <svg viewBox="0 0 24 24"><path d="M5 10v4M9 7v10M13 5v14M17 8v8M21 11v2" /></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 历史对话抽屉 -->
+  <div class="mask" :class="{ show: drawerOpen }" @click="drawerOpen = false"></div>
+  <aside class="drawer" :class="{ open: drawerOpen }">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M16 16l5 5" /></svg>
+      <input placeholder="搜索对话内容..." />
+    </div>
+    <div class="group-head"><span>今天</span></div>
+    <div class="session-list">
+      <div
+        v-for="(session, index) in sessions"
+        :key="session.title"
+        class="session"
+        :class="{ active: index === 0, archived: session.archived }"
+        @click="drawerOpen = false"
+      >
+        {{ session.title }}
+        <button class="more" @click.stop="showToast('会话操作')">···</button>
+      </div>
+    </div>
+    <div class="drawer-footer" @click="router.push('/settings')">
+      <div class="avatar">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+      </div>
+      <div style="flex: 1"></div>
+      <div class="footer-gear">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.04-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09A1.7 1.7 0 0 0 10.1 3.65V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"
+          />
+        </svg>
+      </div>
+    </div>
+  </aside>
+</template>
