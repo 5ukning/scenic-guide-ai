@@ -15,7 +15,7 @@ function logout() {
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.back()">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <span class="title">设置</span>
@@ -23,7 +23,7 @@ function logout() {
     </div>
     <div class="settings-body">
       <p class="settings-note">退出后需要重新选择身份并登录<br />才能继续使用景区导览</p>
-      <button class="logout-btn" @click="logout">退出登录</button>
+      <button class="logout-btn" type="button" @click="logout">退出登录</button>
     </div>
   </section>
 </template>

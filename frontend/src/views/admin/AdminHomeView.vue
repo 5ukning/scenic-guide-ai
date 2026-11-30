@@ -16,7 +16,7 @@ function logout() {
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="退出到登录页" @click="logout">
+      <button class="icon-btn" type="button" aria-label="退出到登录页" @click="logout">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <div class="spacer"></div>
