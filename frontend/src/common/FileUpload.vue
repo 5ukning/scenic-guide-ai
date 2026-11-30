@@ -34,6 +34,7 @@ const props = withDefaults(
     /** 选中即上传；需同时提供 uploadRequest */
     autoUpload?: boolean
     /** 自定义上传实现，通常内部调用 api/*.ts 的接口 */
+    // eslint-disable-next-line vue/require-default-prop -- uploadRequest 为可选回调，未提供时走默认占位行为
     uploadRequest?: (file: File) => Promise<unknown>
     showFileList?: boolean
   }>(),
