@@ -17,10 +17,11 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
+        // 后端接口路径本身已含 /api 前缀（见 api.yaml 与 Controller @RequestMapping），
+        // 因此这里只做转发、不做 rewrite，避免把 /api/admin/login 误改成 /admin/login。
         [apiBaseUrl]: {
           target: proxyTarget,
           changeOrigin: true,
-          rewrite: (path) => path.replace(apiBaseUrl, ''),
         },
       },
     },
