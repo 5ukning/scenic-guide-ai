@@ -22,6 +22,12 @@ public class JwtUtil {
     private final SecretKey key;
 
     public JwtUtil(@Value("${jwt.secret}") String secret) {
+        // HS256 要求密钥 >= 256 位（32 字节）；长度不足时 Keys.hmacShaKeyFor 会抛
+        // WeakKeyException，此处提前校验并给出可读的错误提示，便于部署排查。
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "JWT 密钥长度不足：HS256 要求至少 32 字节，请检查 jwt.secret 配置（可用 openssl rand -hex 32 生成）");
+        }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
