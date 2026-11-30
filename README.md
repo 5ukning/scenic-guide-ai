@@ -178,3 +178,40 @@ npm run dev
 - 种子数据脚本独立维护，保证一键初始化可复现。
 - 知识库切片表 `kb_chunk` 必须保留来源字段，回答时标注来源片段。
 - 删除文档后，检索结果不得再命中该文档切片。
+
+---
+
+## 8. 模块开发样板链路（阶段二复制用）
+
+> 阶段二各模块（M1 知识库 / M2 问答 / M3 路线 / M4 统计 / M5 后台）按此模板复制；以 M1 的 FAQ 子模块为最小完整示例（`modules/knowledge/` + `views/knowledge/` + `api/knowledge.ts`）。
+
+### 8.1 后端分层
+
+包路径：`com.scenic.guide.modules.<模块>/`，调用方向 `controller → service → mapper`。
+
+| 层 | 位置 | 约定 |
+| --- | --- | --- |
+| entity | `entity/<表>.java` | `@TableName` + `@TableId(type=AUTO)`，驼峰字段映射下划线列 |
+| mapper | `mapper/<表>Mapper.java` | 继承 `BaseMapper<T>`，由 `@MapperScan` 统一扫描 |
+| dto | `dto/<X>SaveRequest.java`、`dto/<X>Item.java` | 字段与 `api.yaml` 一致，请求用 `@NotBlank` 校验 |
+| service | `service/<X>Service.java` | 分页 `Page` + `selectPage`，返回 `PageResult<T>` |
+| controller | `controller/<X>Controller.java` | `@RequestMapping` 对齐 `api.yaml` 路径，返回 `Result<T>` |
+
+示例：FAQ 见 `backend/src/main/java/com/scenic/guide/modules/knowledge/`（entity/Faq、mapper/FaqMapper、dto/FaqSaveRequest、dto/FaqItem、service/FaqService、controller/FaqController）。
+
+### 8.2 前端
+
+| 文件 | 约定 |
+| --- | --- |
+| `api/<模块>.ts` | 接口封装，路径省略 `/api` 前缀，复用 `request` 实例 |
+| `views/<模块>/<X>List.vue` | 复用 `TablePage`（分页列表 + 搜索栏）+ `FormDialog`（增改弹窗） |
+| `common/routes.ts` | 路由片段里把占位组件替换为真实页面（如 `admin-faqs` → `FaqList`） |
+
+示例：FAQ 见 `frontend/src/api/knowledge.ts` + `frontend/src/views/knowledge/FaqList.vue`。
+
+### 8.3 关键约定
+
+- 鉴权：接口默认受 `SecurityConfig` 保护；后台接口路径（`/api/admin/**`、`/api/knowledge/**`）需 `ADMIN`/`OPERATOR` 角色，其余登录即可。
+- 分页：入参 `current`/`size`（从 1 开始），返回 `PageResult`（`records`/`total`/`current`/`size`）。
+- 错误：业务异常抛 `BusinessException(ErrorCode, msg)`，由全局处理器统一转 `Result`。
+- 字段：一律以 `api.yaml` 为准，禁止另起别名；前端类型镜像契约 schema。

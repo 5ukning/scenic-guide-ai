@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 import PlaceholderView from '@/views/PlaceholderView.vue'
+import FaqList from '@/views/knowledge/FaqList.vue'
 
 /** 角色取值来自 api.yaml LoginResponse.role 与角色设计（admin_user.role）。 */
 export type AppRole = 'VISITOR' | 'ADMIN' | 'OPERATOR'
@@ -86,7 +87,7 @@ export const adminRouteFragment: RouteRecordRaw = {
     {
       path: 'faqs',
       name: 'admin-faqs',
-      component: PlaceholderView,
+      component: FaqList,
       meta: { title: 'FAQ 管理', pageId: 'A-04', roles: ADMIN_ROLES } satisfies AppRouteMeta,
     },
     {

@@ -176,11 +176,13 @@ defineExpose({ reload, getSelection, clearSelection, query })
         :show-overflow-tooltip="column.showOverflowTooltip"
         :formatter="column.slot ? undefined : cellFormatter(column)"
       >
-        <template v-if="column.slot" #default="scope">
-          <slot :name="column.slot" v-bind="scope" />
-        </template>
+        <!-- 注意顺序：动态具名插槽在 vue-tsc 中按「最后一个」推断 scope 类型，
+             cell 插槽 scope 含 row，须放在 header 插槽之后，否则父组件拿不到 row。 -->
         <template v-if="column.headerSlot" #header="scope">
           <slot :name="column.headerSlot" v-bind="scope" />
+        </template>
+        <template v-if="column.slot" #default="scope">
+          <slot :name="column.slot" v-bind="scope" />
         </template>
       </el-table-column>
 
