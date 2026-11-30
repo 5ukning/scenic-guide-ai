@@ -54,8 +54,8 @@ function toggleTag(tag: string) {
 <template>
   <section class="page">
     <div class="main-tabs">
-      <button class="main-tab" @click="router.push('/chat')">对话</button>
-      <button class="main-tab active">查看推荐路线</button>
+      <button class="main-tab" type="button" @click="router.push('/chat')">对话</button>
+      <button class="main-tab active" type="button">查看推荐路线</button>
     </div>
     <div class="scroll">
       <p class="route-hint">选择你感兴趣的主题，为你生成专属游览路线与讲解重点。</p>
@@ -64,6 +64,7 @@ function toggleTag(tag: string) {
           v-for="tag in tags"
           :key="tag"
           class="interest"
+          type="button"
           :class="{ on: selected.includes(tag) }"
           @click="toggleTag(tag)"
         >

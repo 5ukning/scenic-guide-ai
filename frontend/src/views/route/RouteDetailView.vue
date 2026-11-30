@@ -61,7 +61,7 @@ const data = computed(() => {
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.push('/route')">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.push('/route')">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <span class="title">路线详情</span>
@@ -89,6 +89,6 @@ const data = computed(() => {
         </div>
       </div>
     </div>
-    <button class="btn primary" @click="router.push('/chat'); showToast('已开始导览', 'success')">开始导览</button>
+    <button class="btn primary" type="button" @click="router.push('/chat'); showToast('已开始导览', 'success')">开始导览</button>
   </section>
 </template>

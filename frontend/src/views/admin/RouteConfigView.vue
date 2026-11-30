@@ -15,7 +15,7 @@ const routes = [
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.push('/admin')">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.push('/admin')">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <div class="spacer"></div>
@@ -32,7 +32,7 @@ const routes = [
         </div>
         <span style="color: #a0a6ad">›</span>
       </div>
-      <button class="btn outline sm" @click="showToast('新增路线')">新增路线</button>
+      <button class="btn outline sm" type="button" @click="showToast('新增路线')">新增路线</button>
     </div>
   </section>
 </template>

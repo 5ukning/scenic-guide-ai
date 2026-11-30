@@ -45,7 +45,7 @@ async function doLogin() {
 <template>
   <section class="page">
     <div class="topbar">
-      <button class="icon-btn" aria-label="返回" @click="router.back()">
+      <button class="icon-btn" type="button" aria-label="返回" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <span class="title">{{ title }}</span>
@@ -79,7 +79,7 @@ async function doLogin() {
             autocomplete="current-password"
             @keyup.enter="doLogin"
           />
-          <button class="field-eye" aria-label="显示密码" @click="showPwd = !showPwd">
+          <button class="field-eye" type="button" aria-label="显示密码" @click="showPwd = !showPwd">
             <svg viewBox="0 0 24 24">
               <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
               <circle cx="12" cy="12" r="3" />
@@ -87,7 +87,7 @@ async function doLogin() {
           </button>
         </div>
         <div class="account-extra"><a href="javascript:;" @click="showToast('忘记密码')">忘记密码？</a></div>
-        <button class="btn primary" :disabled="loading" @click="doLogin">
+        <button class="btn primary" type="button" :disabled="loading" @click="doLogin">
           {{ loading ? '登录中…' : '登录' }}
         </button>
       </div>

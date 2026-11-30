@@ -60,19 +60,19 @@ function toggleSearch() {
 <template>
   <section class="page">
     <div class="main-tabs">
-      <button class="main-tab active">对话</button>
-      <button class="main-tab" @click="router.push('/route')">查看推荐路线</button>
+      <button class="main-tab active" type="button">对话</button>
+      <button class="main-tab" type="button" @click="router.push('/route')">查看推荐路线</button>
     </div>
 
     <div class="topbar">
-      <button class="icon-btn" aria-label="历史对话" @click="drawerOpen = true">
+      <button class="icon-btn" type="button" aria-label="历史对话" @click="drawerOpen = true">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       <div class="spacer"></div>
-      <button class="icon-btn" aria-label="声音开关" @click="showToast('声音开关已切换')">
+      <button class="icon-btn" type="button" aria-label="声音开关" @click="showToast('声音开关已切换')">
         <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>
       </button>
-      <button class="icon-btn" aria-label="新建对话" @click="newChat">
+      <button class="icon-btn" type="button" aria-label="新建对话" @click="newChat">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
       </button>
     </div>
@@ -104,14 +104,14 @@ function toggleSearch() {
         @keydown.enter="sendMsg"
       />
       <div class="composer-tools">
-        <button class="tag" :class="{ on: deepMode }" @click="toggleDeep">
+        <button class="tag" type="button" :class="{ on: deepMode }" @click="toggleDeep">
           <svg viewBox="0 0 24 24">
             <path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" />
             <circle cx="12" cy="12" r="3" />
           </svg>
           深度讲解
         </button>
-        <button class="tag" :class="{ on: searchMode }" @click="toggleSearch">
+        <button class="tag" type="button" :class="{ on: searchMode }" @click="toggleSearch">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9" />
             <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
@@ -119,10 +119,10 @@ function toggleSearch() {
           知识库检索
         </button>
         <div class="spacer"></div>
-        <button class="round-btn" aria-label="更多功能" @click="showToast('更多功能')">
+        <button class="round-btn" type="button" aria-label="更多功能" @click="showToast('更多功能')">
           <svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" /></svg>
         </button>
-        <button class="round-btn" aria-label="语音输入" @click="showToast('语音输入')">
+        <button class="round-btn" type="button" aria-label="语音输入" @click="showToast('语音输入')">
           <svg viewBox="0 0 24 24"><path d="M5 10v4M9 7v10M13 5v14M17 8v8M21 11v2" /></svg>
         </button>
       </div>
@@ -146,7 +146,7 @@ function toggleSearch() {
         @click="drawerOpen = false"
       >
         {{ session.title }}
-        <button class="more" @click.stop="showToast('会话操作')">···</button>
+        <button class="more" type="button" @click.stop="showToast('会话操作')">···</button>
       </div>
     </div>
     <div class="drawer-footer" @click="router.push('/settings')">
