@@ -1,14 +1,16 @@
 spring:
-  # Skeleton stage runs without a database so that `mvn spring-boot:run` works out of the box.
-  # Remove the exclusion below when business modules start using MyBatis-Plus / Flyway.
-  autoconfigure:
-    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/scenic_guide?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
   flyway:
+    # dev 环境数据库由 sql/migration + sql/seed 手动初始化，启动时不自动迁移；
+    # 生产环境（application-prod.yml）Flyway 开启并执行迁移脚本建表。
     enabled: false
+
+jwt:
+  # 仅本地开发使用的默认密钥（长度 >= 32 字节以满足 HS256）；生产必须通过 JWT_SECRET 环境变量覆盖。
+  secret: ${JWT_SECRET:scenic-guide-dev-jwt-secret-0123456789abcdef}
 
 logging:
   level:
