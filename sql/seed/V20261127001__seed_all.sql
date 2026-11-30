@@ -9,15 +9,15 @@
 -- 外键为逻辑外键，无物理约束；INSERT 按父表→子表顺序编排
 -- ============================================================
 
--- 9. visitor_user（2 条）
+-- 9. visitor_user（2 条，密码均为模拟值 123456 的 BCrypt 哈希）
 INSERT INTO `visitor_user` (`id`,`username`,`password_hash`,`enabled`,`created_at`) VALUES
-(1,'visitor01','$2a$10$PLACEHOLDER_NOT_REAL_HASH_VISITOR01_000000000000000000',1,'2026-11-18 09:00:00'),
-(2,'visitor02','$2a$10$PLACEHOLDER_NOT_REAL_HASH_VISITOR02_000000000000000000',1,'2026-11-18 09:00:00');
+(1,'visitor01','$2b$10$QHRQdOCXWtj2GXSGMAaaueU7thHqjMYdvfuiezDUbcdShXv8Yysm6',1,'2026-11-18 09:00:00'),
+(2,'visitor02','$2b$10$o1wjQY/7/ICHeF9iRKUIRukkn.5ey1aJKnI3xvIFkTuKTL.3lAdFu',1,'2026-11-18 09:00:00');
 
--- 10. admin_user（2 条）
+-- 10. admin_user（2 条，密码均为模拟值 123456 的 BCrypt 哈希；admin 对齐 README 演示账号）
 INSERT INTO `admin_user` (`id`,`username`,`password_hash`,`role`,`enabled`,`created_at`) VALUES
-(1,'admin01','$2a$10$PLACEHOLDER_NOT_REAL_HASH_ADMIN01_0000000000000000000','ADMIN',1,'2026-11-18 09:00:00'),
-(2,'operator01','$2a$10$PLACEHOLDER_NOT_REAL_HASH_OPERATOR01_0000000000000000','OPERATOR',1,'2026-11-18 09:00:00');
+(1,'admin','$2b$10$ReLln6XwGGlwyi5scr/iiusRaN5jpOKkfEoXqLsF9VTk/d7qGwdiO','ADMIN',1,'2026-11-18 09:00:00'),
+(2,'operator01','$2b$10$kpNXvSmgj1Uei2Rc5HlbweHeVbRme0k7C4mN.QT3LSp8l/L9oyRsC','OPERATOR',1,'2026-11-18 09:00:00');
 
 -- 12. system_config（2 条）
 INSERT INTO `system_config` (`config_key`,`config_value`,`updated_at`) VALUES
