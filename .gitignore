@@ -26,3 +26,6 @@ yarn-error.log*
 coverage/
 .eslintcache
 .prettiercache
+
+# 本地 AI 协作记忆（不随项目提交）
+.workbuddy/
