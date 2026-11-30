@@ -148,11 +148,13 @@ docker compose logs -f backend
 
 ## 6. 本地开发启动
 
+> 免安装版 MySQL 由计划任务 `MySQL80` 托管常驻，未启动时先手动拉起：`Start-ScheduledTask -TaskName MySQL80`（或运行 `start-mysql.bat`），否则后端会因连不上库启动失败。
+
 数据库初始化（文件名以 `sql/` 目录实际结构为准）：
 
 ```bash
-mysql -u root -p < sql/schema.sql
-mysql -u root -p < sql/seed.sql
+mysql -u root -p < sql/migration/V20261127001__create_all_tables.sql
+mysql -u root -p < sql/seed/V20261127001__seed_all.sql
 ```
 
 启动后端：
@@ -169,6 +171,8 @@ cd frontend
 npm ci
 npm run dev
 ```
+
+> 本地直连 MySQL 时需通过环境变量注入 `DB_PASSWORD`（dev 配置默认无密码），例如 `DB_PASSWORD=你的密码 mvn spring-boot:run`。
 
 ---
 
