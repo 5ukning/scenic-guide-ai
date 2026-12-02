@@ -431,3 +431,16 @@ mvn spring-boot:run
 - 分页：入参 `current`/`size`（从 1 开始），返回 `PageResult`（`records`/`total`/`current`/`size`）。
 - 错误：业务异常抛 `BusinessException(ErrorCode, msg)`，由全局处理器统一转 `Result`。
 - 字段：一律以 `api.yaml` 为准，禁止另起别名；前端类型镜像契约 schema。
+
+### 8.4 响应式与桌面布局
+
+| 项 | 约定 |
+| --- | --- |
+| 断点 | 视口宽度 **960px**（不按 UA 嗅探，平板横屏 / 缩放 / 外接屏都正确）；以下为手机布局，以上为桌面布局 |
+| 手机端 | 单列全屏，导航入口在页面内（顶栏返回、历史抽屉、页面内 Tab），与阶段一一致 |
+| 桌面端 | 整屏应用外壳：左侧 `common/DesktopSidebar.vue` 常驻导航 + 右侧内容列限宽居中 |
+| 样式文件 | `styles/desktop.css` 除侧栏基线 `display:none` 外，全部规则包在 `@media (min-width: 960px)`，手机端零影响 |
+| 对话页 | 会话列表由桌面侧栏承担（手机端仍为抽屉）；侧栏用 `?c=<id>` 打开会话，`ChatView` 监听 query 加载，刷新可回原会话 |
+| 状态同步 | 会话新增/改名/归档/删除后，`stores/app.ts` 的 `conversationsTick` 通知侧栏刷新；`newChatTick` 触发「新建对话」 |
+| 引导页 | 登录、账号登录、欢迎页是全屏引导，不显示侧栏（`App.vue` 按路由名排除） |
+| 顶栏 | 桌面端隐藏各页「返回 / 退出」按钮（导航在侧栏），对话页补 `智能问答` 标题 |
