@@ -1,11 +1,39 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { routes, routeTags } from './routeData'
+import { getRouteTags, listRouteRecommendations, type RouteItem } from '@/api/route'
 
 const router = useRouter()
 
-const selected = ref<string[]>(['自然风光'])
+const selected = ref<string[]>([])
+const routeTags = ref<string[]>([])
+const routes = ref<RouteItem[]>([])
+const loading = ref(false)
+
+async function loadRoutes() {
+  loading.value = true
+  try {
+    const tags = selected.value.length ? selected.value.join(',') : undefined
+    const page = await listRouteRecommendations({ tags, current: 1, size: 20 })
+    routes.value = page.records
+  } catch {
+    // 请求失败已由请求层统一提示
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadRoutes()
+  try {
+    const data = await getRouteTags()
+    routeTags.value = data.tags
+  } catch {
+    // 标签拉取失败保持空列表
+  }
+})
+
+watch(selected, loadRoutes, { deep: true })
 
 function toggleTag(tag: string) {
   const index = selected.value.indexOf(tag)
@@ -44,12 +72,11 @@ function toggleTag(tag: string) {
       >
         <h3>{{ item.name }}</h3>
         <div class="meta">
-          <span>{{ item.duration }}</span>
-          <span>{{ item.distance }}</span>
-          <span>{{ item.level }}</span>
+          <span v-if="item.tags">{{ item.tags }}</span>
         </div>
-        <p>{{ item.desc }}</p>
+        <p>{{ item.description }}</p>
       </div>
+      <p v-if="!loading && routes.length === 0" class="route-hint">暂无符合条件的路线，换个标签试试。</p>
     </div>
   </section>
 </template>
