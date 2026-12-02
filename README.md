@@ -99,80 +99,283 @@ scenic-guide-ai/
 
 ## 4. 环境准备
 
-| 工具 | 版本 | 校验命令 |
+按需选择一种运行方式：**方式 A（Docker 一键部署）** 适合演示与验收；**方式 B（本地开发）** 适合改代码调试。两种方式互斥，端口会冲突。
+
+### 4.1 方式 A：Docker 部署所需
+
+| 工具 | 版本要求 | 校验命令 |
+| --- | --- | --- |
+| Docker Engine | 24+ | `docker -v` |
+| Docker Compose | v2（`docker compose` 子命令） | `docker compose version` |
+
+> Windows / macOS 安装 Docker Desktop 后自带 Compose 插件；Linux 若只有旧版 `docker-compose`，命令中的 `docker compose` 需换成 `docker-compose`。
+
+### 4.2 方式 B：本地开发所需
+
+| 工具 | 版本要求 | 校验命令 |
 | --- | --- | --- |
 | JDK | 17 | `java -version` |
-| Maven | 3.9 | `mvn -v` |
+| Maven | 3.9+ | `mvn -v` |
 | Node | 24 LTS | `node -v` |
 | MySQL | 8.0 | `mysql --version` |
-| Ollama | 0.4 | `ollama -v` |
-| Docker | 最新稳定版 | `docker -v` |
+| Ollama（可选） | 0.4+ | `ollama -v` |
 
-首次运行前拉取模型：
+> 本地开发不需要装 Ollama 也能跑通全链路：未命中 FAQ 时走降级兜底回答，不中断问答。只有想让生成式回答接真实模型时才需要，见 6.5。
 
-```bash
-ollama pull qwen2.5:3b-instruct
-```
+### 4.3 大模型模式说明（两种方式通用）
+
+系统支持双模式，由环境变量 `LLM_PROVIDER` 切换：
+
+| 模式 | 取值 | 所需配置 | 特点 |
+| --- | --- | --- | --- |
+| 本地模型 | `local`（默认） | `LLM_OLLAMA_BASE_URL`、`LLM_OLLAMA_MODEL` | 免费、离线；需装 Ollama 并拉模型 |
+| 云端 API | `cloud` | `LLM_CLOUD_BASE_URL`、`LLM_CLOUD_API_KEY`、`LLM_CLOUD_MODEL` | OpenAI 兼容端点，可接 DeepSeek / 通义 / Kimi 等 |
+
+调用超时 8 秒，超时或模型不可用时自动降级为兜底文案，链路不会中断。密钥只从环境变量读取，禁止写进代码或配置文件。
 
 ---
 
-## 5. 一键启动
+## 5. Docker 部署（推荐演示）
 
-> 该方式依赖仓库根目录的 `docker-compose.yml`，在骨架搭建阶段补齐后使用。
+> 入口是仓库根目录的 `docker-compose.yml`，编排 4 个服务：MySQL 8.0、后端 Spring Boot、前端静态站点（Vite preview）、Nginx 统一网关。
+> 数据库由后端启动时 **Flyway 自动执行迁移**：`V1__create_all_tables.sql` 建 12 张表，`V2__seed_all.sql` 灌入 62 条种子数据（含演示账号），**无需手动初始化**。
+
+### 5.1 第一步：准备 .env 文件
+
+仓库根目录有 `.env.example` 模板，复制一份并填写真实值：
 
 ```bash
-docker compose up -d
-docker compose logs -f backend
+cp .env.example .env
 ```
 
-服务地址：
+`.env` 已被 `.gitignore` 忽略，**不会提交**，可放心填本地密码。逐项说明：
 
-| 服务 | 地址 |
-| --- | --- |
-| 前端 | http://localhost:5173 |
-| 后端 | http://localhost:8080 |
-| Swagger UI | http://localhost:8080/swagger-ui/index.html |
-| 健康检查 | http://localhost:8080/actuator/health |
-| MySQL | localhost:3306 |
+```dotenv
+# ===== MySQL（必填两项密码）=====
+MYSQL_ROOT_PASSWORD=<设置 root 强密码>
+MYSQL_DATABASE=scenic_guide          # 库名，默认即可
+MYSQL_USER=scenic                    # 应用账号，默认即可
+MYSQL_PASSWORD=<设置 scenic 用户密码>  # 必须与下方 DB_PASSWORD 一致
+MYSQL_PORT=3306                      # 宿主机映射端口
 
-演示账号：
+# ===== 后端（prod profile 读取）=====
+SPRING_PROFILES_ACTIVE=prod          # 保持 prod，Flyway 才会自动建表灌数据
+DB_URL=jdbc:mysql://mysql:3306/scenic_guide?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+                                     # 注意主机名是服务名 mysql，不是 localhost
+DB_USERNAME=scenic                   # 与 MYSQL_USER 一致
+DB_PASSWORD=<与 MYSQL_PASSWORD 相同>
+JWT_SECRET=<至少 32 字节的随机字符串>  # 必填，HS256 签名密钥，勿用示例值
+SERVER_PORT=8080
+BACKEND_PORT=8080
+FLYWAY_ENABLED=true                  # 保持 true
 
-| 角色 | 账号 | 密码 |
+# ===== 前端 / Nginx =====
+VITE_API_BASE_URL=/api               # 保持 /api，由 Nginx 反代到后端
+NGINX_PORT=80                        # 统一入口端口，若 80 被占用改成 8081 等
+```
+
+> **三个坑**：① `DB_PASSWORD` 必须和 `MYSQL_PASSWORD` 完全一致，否则后端连不上库；② `DB_URL` 里主机名必须是 `mysql`（Compose 服务名），写 `localhost` 会连到容器自己；③ `JWT_SECRET` 少于 32 字节后端启动直接失败。
+
+### 5.2 第二步：一键启动
+
+```bash
+cd scenic-guide-ai
+docker compose up -d --build       # 首次或改过代码后加 --build；之后可省略
+```
+
+首次构建需下载 Maven 依赖与 npm 包，约 3~8 分钟，耐心等待。查看状态：
+
+```bash
+docker compose ps                  # 4 个服务应全部 Up
+docker compose logs -f backend     # 看后端日志；Ctrl+C 退出日志不停止服务
+```
+
+**判断启动成功**：后端日志出现 `Started ScenicGuideApplication`，且健康检查返回 `{"status":"UP"}`：
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+### 5.3 第三步：访问
+
+| 服务 | 地址 | 说明 |
 | --- | --- | --- |
-| 游客 | `visitor01` | `123456` |
-| 管理员 | `admin` | `123456` |
+| **系统入口（Nginx）** | http://localhost | 日常演示只记这一个地址，前端与 API 都走它 |
+| 后端 API | http://localhost:8080/api/... | 直连后端，调试用 |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html | 接口文档 |
+| 健康检查 | http://localhost:8080/actuator/health | 返回 `{"status":"UP"}` 即正常 |
+| MySQL | localhost:3306 | 用 root / 上面设的密码连接 |
 
-> 以上为本地演示用的示例账号，仅用于开发演示；部署到正式环境前必须更换。
+> 如果 5.1 把 `NGINX_PORT` 改成了 8081，入口就是 `http://localhost:8081`。
+
+### 5.4 演示账号
+
+| 角色 | 账号 | 密码 | 登录后跳转 |
+| --- | --- | --- | --- |
+| 游客 | `visitor01` / `visitor02` | `123456` | 欢迎页 → 智能问答 / 路线推荐 |
+| 管理员 | `admin` | `123456` | 管理后台（知识库 / 路线配置 / 欢迎语 / 统计） |
+| 运营员 | `operator01` | `123456` | 同管理员 |
+
+> 种子账号密码均为演示用 BCrypt 哈希，正式环境必须更换。
+
+### 5.5 常用运维命令
+
+```bash
+docker compose logs -f backend          # 实时看后端日志
+docker compose logs -f mysql            # 看数据库日志
+docker compose restart backend          # 重启单个服务
+docker compose down                     # 停止并移除容器（保留 mysql-data 数据卷）
+docker compose down -v                  # 停止并删除数据卷 → 下次启动重新建表灌种子
+docker compose exec mysql mysql -uroot -p  # 进 MySQL 命令行（密码为 MYSQL_ROOT_PASSWORD）
+```
+
+> **重置演示数据**：执行 `docker compose down -v` 再 `docker compose up -d`，Flyway 会重新建表并灌入初始种子。注意 `-v` 会删除所有业务数据，仅演示环境使用。
+
+### 5.6 Docker 模式下的大模型
+
+`docker-compose.yml` 未透传 `LLM_*` 变量，后端使用 `application.yml` 默认值：`provider=local`、`base-url=http://localhost:11434`。在容器内 `localhost` 指向容器自身，因此：
+
+- **FAQ 命中不受影响**，直接返回知识库答案，不调用模型；
+- 未命中 FAQ 的问答会走 8 秒超时后降级兜底，响应略慢但不报错。
+
+若要让 Docker 部署接真实模型，二选一：
+
+1. **云端模式（最简单，无需容器网络配置）**：在 `docker-compose.yml` 的 `backend.environment` 下增加：
+   ```yaml
+   LLM_PROVIDER: cloud
+   LLM_CLOUD_BASE_URL: https://api.deepseek.com/v1
+   LLM_CLOUD_API_KEY: ${LLM_CLOUD_API_KEY}
+   LLM_CLOUD_MODEL: deepseek-chat
+   ```
+   并在 `.env` 填 `LLM_CLOUD_API_KEY`，重启 `docker compose up -d --build`。
+
+2. **本地 Ollama 模式**：需让容器访问宿主机 Ollama（Windows/macOS Docker Desktop 用 `host.docker.internal:11434`），同样在 `backend.environment` 增加 `LLM_OLLAMA_BASE_URL`，并确认 Ollama 允许外部访问。
 
 ---
 
 ## 6. 本地开发启动
 
-> 免安装版 MySQL 由计划任务 `MySQL80` 托管常驻，未启动时先手动拉起：`Start-ScheduledTask -TaskName MySQL80`（或运行 `start-mysql.bat`），否则后端会因连不上库启动失败。
+> 适合边改代码边调试。此模式下 dev profile 的 Flyway **关闭**，数据库需按 6.2 手动初始化一次；前端 Vite dev server 自带热更新，接口请求由 Vite 代理转发到后端。
 
-数据库初始化（文件名以 `sql/` 目录实际结构为准）：
+### 6.1 第一步：启动 MySQL
 
-```bash
-mysql -u root -p < sql/migration/V20261127001__create_all_tables.sql
-mysql -u root -p < sql/seed/V20261127001__seed_all.sql
+本机免安装版 MySQL 由计划任务 `MySQL80` 托管，未运行时手动拉起（Windows PowerShell）：
+
+```powershell
+Start-ScheduledTask -TaskName MySQL80
 ```
 
-启动后端：
+或运行 MySQL 目录下的 `start-mysql.bat`；Linux/macOS 用系统服务命令（如 `sudo systemctl start mysql`）。验证连通：
 
 ```bash
+mysql -u root -p -e "SELECT VERSION();"
+```
+
+### 6.2 第二步：建库并初始化数据
+
+```bash
+# 建库（若不存在）
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scenic_guide DEFAULT CHARSET utf8mb4;"
+
+# 建表（12 张）
+mysql -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
+
+# 灌种子（62 条，含演示账号）
+mysql -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+
+# 验证
+mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
+```
+
+> 迁移脚本要按顺序执行：先建表再灌数据。若提示表已存在，说明库已初始化过，可跳过。
+
+### 6.3 第三步：启动后端
+
+在项目根目录执行（`<你的MySQL密码>` 换成实际的 root 密码）：
+
+```bash
+cd backend
+DB_PASSWORD=<你的MySQL密码> mvn spring-boot:run
+```
+
+Windows PowerShell 设置环境变量的方式：
+
+```powershell
+$env:DB_PASSWORD = "<你的MySQL密码>"
 cd backend
 mvn spring-boot:run
 ```
 
-启动前端：
+看到 `Started ScenicGuideApplication` 即成功。验证：
+
+```bash
+curl http://localhost:8080/actuator/health    # {"status":"UP"}
+curl http://localhost:8080/api/chat/welcome   # 返回欢迎语 JSON
+```
+
+> dev 配置默认 `DB_URL=jdbc:mysql://localhost:3306/scenic_guide`、`DB_USERNAME=root`，若你的账号/库名不同，用 `DB_URL` / `DB_USERNAME` 环境变量覆盖。
+
+### 6.4 第四步：启动前端
+
+**另开一个终端**（后端保持运行）：
 
 ```bash
 cd frontend
-npm ci
-npm run dev
+npm ci                  # 按 package-lock.json 安装依赖，首次约 1~2 分钟
+npm run dev             # Vite 开发服务器，默认 5173 端口
 ```
 
-> 本地直连 MySQL 时需通过环境变量注入 `DB_PASSWORD`（dev 配置默认无密码），例如 `DB_PASSWORD=你的密码 mvn spring-boot:run`。
+浏览器打开 **http://localhost:5173/**，会自动跳转到登录页。前端请求经 Vite 代理（见 `vite.config.ts`）转发到 `http://localhost:8080`，无需手动改 baseURL。
+
+### 6.5 本地接大模型（可选）
+
+默认 `LLM_PROVIDER=local` 但本机未装 Ollama 时，问答走降级兜底。要让生成式回答接真实模型，二选一：
+
+**方式一：本地 Ollama**
+
+```bash
+# 安装后拉模型（约 2GB，CPU 可跑）
+ollama pull qwen2.5:3b-instruct
+ollama serve            # 保持运行，默认监听 11434
+```
+
+无需改代码，后端默认就是 `local` 模式 + `http://localhost:11434`。
+
+**方式二：云端 API（OpenAI 兼容）**
+
+启动后端时设置环境变量：
+
+```bash
+LLM_PROVIDER=cloud \
+LLM_CLOUD_BASE_URL=https://api.deepseek.com/v1 \
+LLM_CLOUD_API_KEY=<你的密钥> \
+LLM_CLOUD_MODEL=deepseek-chat \
+DB_PASSWORD=<你的MySQL密码> \
+mvn spring-boot:run
+```
+
+> 密钥只走环境变量，绝不写进 `application.yml` 或提交到仓库。切换模式无需改代码，重启后端即可生效。
+
+### 6.6 本地开发地址汇总
+
+| 服务 | 地址 |
+| --- | --- |
+| 前端（Vite） | http://localhost:5173 |
+| 后端 API | http://localhost:8080/api/... |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| 健康检查 | http://localhost:8080/actuator/health |
+| MySQL | localhost:3306 |
+
+### 6.7 本地模式常见问题
+
+| 现象 | 原因与处理 |
+| --- | --- |
+| 后端启动报数据库连接失败 | MySQL 未启动，或 `DB_PASSWORD` 未传/与 root 密码不符；先跑 6.1 验证连通 |
+| 报 `Access denied for user 'root'@'localhost'` | 密码不对，用 `DB_PASSWORD` 环境变量覆盖 |
+| 前端页面能开但接口 500 / 无数据 | 数据库没初始化，回到 6.2 执行建表 + 种子脚本 |
+| 前端接口报 401 | 未登录或 token 过期，重新登录；Swagger 调试点右上角 Authorize 填 Bearer token |
+| 问答一直返回兜底文案 | 未装 Ollama 且未配云端，属预期行为；按 6.5 接模型 |
+| 端口被占用 | 8080/5173 被其他程序占用，关掉占用进程；后端可用 `SERVER_PORT` 环境变量改端口，前端改 `vite.config.ts` 的 `server.port` |
 
 ---
 
