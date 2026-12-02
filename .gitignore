@@ -34,3 +34,4 @@ coverage/
 # 本地说明文件与 AI 协作约定（不纳入追踪）
 AGENTS.md
 overview.md
+branches-commit-table.md
