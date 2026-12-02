@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { showToast } from '@/common'
+import { useAppStore } from '@/stores'
 import {
   askChat,
   deleteConversation,
@@ -16,6 +17,8 @@ import {
 } from '@/api/chat'
 
 const router = useRouter()
+const route = useRoute()
+const app = useAppStore()
 
 interface Msg {
   role: 'user' | 'ai'
@@ -58,7 +61,31 @@ onMounted(async () => {
     // 欢迎语拉取失败保持默认文案
   }
   await loadSessions()
+  // 桌面端侧栏用 ?c=<id> 打开会话，刷新后也能回到同一会话
+  const queryId = toConversationId(route.query.c)
+  if (queryId != null) await loadConversation(queryId)
 })
+
+/** 解析 query 中的会话 id，非法值返回 null。 */
+function toConversationId(value: unknown): number | null {
+  if (typeof value !== 'string') return null
+  const id = Number(value)
+  return Number.isFinite(id) && id > 0 ? id : null
+}
+
+// 桌面端侧栏点击会话 / 新建对话，均通过路由与 store 驱动，避免两套消息状态
+watch(
+  () => route.query.c,
+  (value) => {
+    const id = toConversationId(value)
+    if (id != null) void loadConversation(id)
+  },
+)
+
+watch(
+  () => app.newChatTick,
+  () => newChat(),
+)
 
 function scrollToBottom() {
   nextTick(() => {
@@ -103,7 +130,12 @@ async function sendMsg() {
     conversationId.value = data.conversationId
     messages.value.push({ role: 'ai', text: data.answer, sources: data.sources })
     rated.value = false
+    // 同步地址栏，桌面端侧栏据此高亮当前会话
+    if (route.query.c !== String(data.conversationId)) {
+      await router.replace({ path: '/chat', query: { c: String(data.conversationId) } })
+    }
     await loadSessions()
+    app.bumpConversations()
   } catch {
     messages.value.push({ role: 'ai', text: '网络异常，请稍后重试。' })
   } finally {
@@ -118,17 +150,16 @@ function newChat() {
   rated.value = false
   drawerOpen.value = false
   menuId.value = null
+  if (route.query.c) void router.replace({ path: '/chat' })
   showToast('已新建对话', 'success')
 }
 
-/** 切换到历史会话：先取消息，再渲染气泡。 */
-async function openSession(session: VisitorConversationItem) {
-  drawerOpen.value = false
-  menuId.value = null
-  if (conversationId.value === session.id && messages.value.length) return
+/** 拉取指定会话的消息并渲染；重复打开同一会话时直接复用已渲染结果。 */
+async function loadConversation(id: number) {
+  if (conversationId.value === id && messages.value.length) return
   try {
-    const data = await listChatMessages(session.id)
-    conversationId.value = session.id
+    const data = await listChatMessages(id)
+    conversationId.value = id
     rated.value = false
     messages.value = data.records.map((record) => ({
       role: record.role === 'VISITOR' ? 'user' : 'ai',
@@ -139,6 +170,13 @@ async function openSession(session: VisitorConversationItem) {
   } catch {
     // 请求失败已由请求层统一提示
   }
+}
+
+/** 切换到历史会话：先取消息，再渲染气泡。 */
+async function openSession(session: VisitorConversationItem) {
+  drawerOpen.value = false
+  menuId.value = null
+  await loadConversation(session.id)
 }
 
 async function renameSession(session: VisitorConversationItem) {
@@ -154,6 +192,7 @@ async function renameSession(session: VisitorConversationItem) {
     await updateConversation(session.id, { title: value.trim() })
     showToast('已重命名', 'success')
     await loadSessions()
+    app.bumpConversations()
   } catch {
     // 用户取消或请求失败（失败提示由请求层统一处理）
   }
@@ -165,6 +204,7 @@ async function toggleArchive(session: VisitorConversationItem) {
     await updateConversation(session.id, { archived: !session.archived })
     showToast(session.archived ? '已取消归档' : '已归档', 'success')
     await loadSessions()
+    app.bumpConversations()
   } catch {
     // 请求失败已由请求层统一提示
   }
@@ -187,9 +227,11 @@ async function removeSession(session: VisitorConversationItem) {
       messages.value = []
       conversationId.value = null
       rated.value = false
+      if (route.query.c) await router.replace({ path: '/chat' })
     }
     showToast('已删除会话', 'success')
     await loadSessions()
+    app.bumpConversations()
   } catch {
     // 请求失败已由请求层统一提示
   }
@@ -231,6 +273,7 @@ function toggleSearch() {
       <button class="icon-btn history-btn" type="button" aria-label="历史对话" @click="drawerOpen = true">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
+      <span class="topbar-title">智能问答</span>
       <div class="spacer"></div>
       <button class="icon-btn" type="button" aria-label="声音开关" @click="showToast('声音开关已切换')">
         <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>
