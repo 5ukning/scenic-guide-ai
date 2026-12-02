@@ -53,6 +53,10 @@ export interface ChatAnswerData {
 /** api.yaml WelcomeResponse.data。 */
 export interface WelcomeData {
   configValue: string
+  /** 欢迎页「首次使用提示」，后台可配置。 */
+  firstTip?: string
+  /** 欢迎页免责声明，后台可配置。 */
+  disclaimer?: string
 }
 
 /** api.yaml MessageItem。 */

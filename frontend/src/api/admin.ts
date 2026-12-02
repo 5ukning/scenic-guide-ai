@@ -51,3 +51,20 @@ export function getWelcomeConfig(): Promise<SystemConfigItem> {
 export function updateWelcomeConfig(configValue: string): Promise<SystemConfigItem> {
   return request.put<SystemConfigItem>('/admin/config/welcome', { configValue })
 }
+
+/** 欢迎页三项文案（欢迎语 / 首次提示 / 免责声明）。 */
+export interface WelcomeDetailData {
+  welcomeMessage: string
+  firstTip: string
+  disclaimer: string
+}
+
+/** 读取欢迎页三项文案。 */
+export function getWelcomeDetail(): Promise<WelcomeDetailData> {
+  return request.get<WelcomeDetailData>('/admin/config/welcome-detail')
+}
+
+/** 保存欢迎页三项文案。 */
+export function updateWelcomeDetail(data: WelcomeDetailData): Promise<WelcomeDetailData> {
+  return request.put<WelcomeDetailData>('/admin/config/welcome-detail', data)
+}

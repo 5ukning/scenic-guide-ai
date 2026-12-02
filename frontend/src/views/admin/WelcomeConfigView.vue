@@ -2,30 +2,40 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from '@/common'
-import { getWelcomeConfig, updateWelcomeConfig } from '@/api/admin'
+import { getWelcomeDetail, updateWelcomeDetail } from '@/api/admin'
 
 const router = useRouter()
 
-// 首页欢迎语与后端 system_config 联动；其余两项为本地展示配置
-const welcome = ref('你好，让我带你逛景区吧')
-const firstTip = ref('选择感兴趣的主题，为你生成专属游览路线。')
-const disclaimer = ref('AI 回答仅供参考，游玩信息以景区现场公告为准。')
+// 三项文案均落库 system_config（welcome_message / welcome_first_tip / welcome_disclaimer）
+const welcome = ref('')
+const firstTip = ref('')
+const disclaimer = ref('')
 const saving = ref(false)
 
 onMounted(async () => {
   try {
-    const data = await getWelcomeConfig()
-    if (data.configValue) welcome.value = data.configValue
+    const data = await getWelcomeDetail()
+    welcome.value = data.welcomeMessage
+    firstTip.value = data.firstTip
+    disclaimer.value = data.disclaimer
   } catch {
-    // 拉取失败保持默认文案
+    // 拉取失败保持空表单，提示由请求层统一处理
   }
 })
 
 async function save() {
   if (saving.value) return
+  if (!welcome.value.trim() || !firstTip.value.trim() || !disclaimer.value.trim()) {
+    showToast('三项文案都不能为空', 'warning')
+    return
+  }
   saving.value = true
   try {
-    await updateWelcomeConfig(welcome.value)
+    await updateWelcomeDetail({
+      welcomeMessage: welcome.value.trim(),
+      firstTip: firstTip.value.trim(),
+      disclaimer: disclaimer.value.trim(),
+    })
     showToast('保存成功', 'success')
     router.push('/admin')
   } catch {
@@ -47,19 +57,22 @@ async function save() {
       <div class="spacer"></div>
     </div>
     <div class="scroll">
+      <p class="route-hint">三项文案保存后立即生效：欢迎语用于对话页，首次提示与免责声明用于欢迎页。</p>
       <div class="kb-form-field">
-        <label>首页欢迎语</label>
-        <textarea v-model="welcome"></textarea>
+        <label>对话页欢迎语</label>
+        <textarea v-model="welcome" maxlength="200" placeholder="你好，让我带你逛景区吧"></textarea>
       </div>
       <div class="kb-form-field">
-        <label>首次使用提示</label>
-        <textarea v-model="firstTip"></textarea>
+        <label>欢迎页首次使用提示</label>
+        <textarea v-model="firstTip" maxlength="200"></textarea>
       </div>
       <div class="kb-form-field">
-        <label>免责声明</label>
-        <textarea v-model="disclaimer"></textarea>
+        <label>欢迎页免责声明</label>
+        <textarea v-model="disclaimer" maxlength="300"></textarea>
       </div>
     </div>
-    <button class="btn primary" type="button" @click="save">保存配置</button>
+    <button class="btn primary" type="button" :disabled="saving" @click="save">
+      {{ saving ? '保存中…' : '保存配置' }}
+    </button>
   </section>
 </template>

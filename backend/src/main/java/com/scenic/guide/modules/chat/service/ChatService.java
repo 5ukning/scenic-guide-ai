@@ -65,6 +65,17 @@ public class ChatService {
     /** 欢迎语配置键，对应 system_config.config_key。 */
     private static final String WELCOME_CONFIG_KEY = "welcome_message";
 
+    /** 欢迎页「首次使用提示」配置键。 */
+    private static final String FIRST_TIP_CONFIG_KEY = "welcome_first_tip";
+
+    /** 欢迎页「免责声明」配置键。 */
+    private static final String DISCLAIMER_CONFIG_KEY = "welcome_disclaimer";
+
+    /** 三项欢迎文案的兜底值，配置缺失时返回。 */
+    private static final String DEFAULT_WELCOME = "您好，请问有什么可以帮您？";
+    private static final String DEFAULT_FIRST_TIP = "选择感兴趣的主题，为你生成专属游览路线。";
+    private static final String DEFAULT_DISCLAIMER = "AI 回答仅供参考，游玩信息以景区现场公告为准。";
+
     /** FAQ 混合重叠系数命中阈值。 */
     private static final double FAQ_SIMILARITY_THRESHOLD = 0.3;
 
@@ -137,13 +148,20 @@ public class ChatService {
         return new ChatAnswerData(conversation.getId(), result.content(), answerSources);
     }
 
-    /** 获取欢迎语，对应 api.yaml getChatWelcome；缺省兜底一句话。 */
+    /** 获取欢迎页文案（欢迎语 / 首次提示 / 免责声明），对应 api.yaml getChatWelcome。 */
     public WelcomeData welcome() {
-        SystemConfig config = systemConfigMapper.selectById(WELCOME_CONFIG_KEY);
-        String value = config == null || !StringUtils.hasText(config.getConfigValue())
-                ? "您好，请问有什么可以帮您？"
+        return new WelcomeData(
+                configValue(WELCOME_CONFIG_KEY, DEFAULT_WELCOME),
+                configValue(FIRST_TIP_CONFIG_KEY, DEFAULT_FIRST_TIP),
+                configValue(DISCLAIMER_CONFIG_KEY, DEFAULT_DISCLAIMER));
+    }
+
+    /** 读取单个系统配置项，空值按兜底文案返回。 */
+    private String configValue(String configKey, String fallback) {
+        SystemConfig config = systemConfigMapper.selectById(configKey);
+        return config == null || !StringUtils.hasText(config.getConfigValue())
+                ? fallback
                 : config.getConfigValue();
-        return new WelcomeData(value);
     }
 
     /** 游客查看自身会话消息（时间正序），查询他人会话返回 403。 */

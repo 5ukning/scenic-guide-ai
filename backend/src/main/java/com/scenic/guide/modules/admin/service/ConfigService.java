@@ -6,6 +6,8 @@ import com.scenic.guide.common.ErrorCode;
 import com.scenic.guide.modules.admin.dto.DocumentPermissionItem;
 import com.scenic.guide.modules.admin.dto.DocumentPermissionUpdateRequest;
 import com.scenic.guide.modules.admin.dto.SystemConfigItem;
+import com.scenic.guide.modules.admin.dto.WelcomeDetailData;
+import com.scenic.guide.modules.admin.dto.WelcomeDetailRequest;
 import com.scenic.guide.modules.admin.entity.DocumentPermission;
 import com.scenic.guide.modules.admin.mapper.DocumentPermissionMapper;
 import com.scenic.guide.modules.chat.entity.SystemConfig;
@@ -26,6 +28,15 @@ import java.util.Set;
 public class ConfigService {
 
     private static final String WELCOME_CONFIG_KEY = "welcome_message";
+
+    private static final String FIRST_TIP_CONFIG_KEY = "welcome_first_tip";
+
+    private static final String DISCLAIMER_CONFIG_KEY = "welcome_disclaimer";
+
+    /** 三项欢迎文案兜底值，与 ChatService.welcome 保持一致。 */
+    private static final String DEFAULT_WELCOME = "您好，请问有什么可以帮您？";
+    private static final String DEFAULT_FIRST_TIP = "选择感兴趣的主题，为你生成专属游览路线。";
+    private static final String DEFAULT_DISCLAIMER = "AI 回答仅供参考，游玩信息以景区现场公告为准。";
 
     /** 权限类型合法值，与 api.yaml 枚举一致。 */
     private static final Set<String> PERMISSION_TYPES = Set.of("VIEW", "EDIT");
@@ -98,6 +109,48 @@ public class ConfigService {
             systemConfigMapper.updateById(config);
         }
         return toConfigItem(config, null);
+    }
+
+    // ---------- 欢迎页三项文案 ----------
+
+    /** 读取欢迎页三项文案（欢迎语 / 首次提示 / 免责声明）。 */
+    public WelcomeDetailData getWelcomeDetail() {
+        return new WelcomeDetailData(
+                configValue(WELCOME_CONFIG_KEY, DEFAULT_WELCOME),
+                configValue(FIRST_TIP_CONFIG_KEY, DEFAULT_FIRST_TIP),
+                configValue(DISCLAIMER_CONFIG_KEY, DEFAULT_DISCLAIMER));
+    }
+
+    /** 保存欢迎页三项文案，逐项 upsert。 */
+    @Transactional
+    public WelcomeDetailData updateWelcomeDetail(WelcomeDetailRequest request) {
+        upsert(WELCOME_CONFIG_KEY, request.getWelcomeMessage());
+        upsert(FIRST_TIP_CONFIG_KEY, request.getFirstTip());
+        upsert(DISCLAIMER_CONFIG_KEY, request.getDisclaimer());
+        return getWelcomeDetail();
+    }
+
+    private String configValue(String configKey, String fallback) {
+        SystemConfig config = systemConfigMapper.selectById(configKey);
+        return config == null || config.getConfigValue() == null || config.getConfigValue().isBlank()
+                ? fallback
+                : config.getConfigValue();
+    }
+
+    private void upsert(String configKey, String configValue) {
+        LocalDateTime now = LocalDateTime.now();
+        SystemConfig config = systemConfigMapper.selectById(configKey);
+        if (config == null) {
+            config = new SystemConfig();
+            config.setConfigKey(configKey);
+            config.setConfigValue(configValue);
+            config.setUpdatedAt(now);
+            systemConfigMapper.insert(config);
+        } else {
+            config.setConfigValue(configValue);
+            config.setUpdatedAt(now);
+            systemConfigMapper.updateById(config);
+        }
     }
 
     // ---------- 内部逻辑 ----------
