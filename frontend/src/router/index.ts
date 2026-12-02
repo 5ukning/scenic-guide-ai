@@ -62,7 +62,7 @@ const routes: RouteRecordRaw[] = [
     path: '/settings',
     name: 'settings',
     component: () => import('@/views/SettingsView.vue'),
-    meta: { title: '设置', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+    meta: { title: '账号设置', pageId: 'V-01', roles: [...VISITOR_ROLES, ...ADMIN_ROLES] } satisfies AppRouteMeta,
   },
   {
     path: '/admin',
