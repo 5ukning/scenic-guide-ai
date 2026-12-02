@@ -1520,3 +1520,63 @@ button {
   color: var(--text);
   margin: 0 0 14px;
 }
+
+/* 路线配置：标签快捷选择与讲解点编辑 */
+.tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tag-options .tag {
+  border: 1px solid #e6e8eb;
+  background: #fff;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #5b6670;
+  cursor: pointer;
+}
+
+.tag-options .tag.on {
+  border-color: var(--brand);
+  background: var(--brand-light);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.spot-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.spot-edit-index {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--brand-light);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 6px;
+  flex: none;
+}
+
+.link-btn.danger {
+  color: var(--danger);
+}
