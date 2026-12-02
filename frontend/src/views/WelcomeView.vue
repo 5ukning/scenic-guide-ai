@@ -21,7 +21,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="page">
+  <section class="page welcome-page">
     <div class="logo sm welcome-logo">
       <svg viewBox="0 0 64 64">
         <path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor" />

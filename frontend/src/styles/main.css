@@ -4,16 +4,59 @@
  */
 
 :root {
-  --brand: #12907a;
-  --brand-dark: #0c7562;
-  --brand-light: #e9f6f2;
-  --text: #1b1f23;
-  --muted: #9aa0a6;
-  --line: #e8ebed;
+  /* 品牌色：青玉绿主色阶（保留原 #12907a 的识别度，补全明暗层次） */
+  --brand: #17927c;
+  --brand-dark: #0b6d5c;
+  --brand-deep: #0a4f43;
+  --brand-light: #e8f6f1;
+  --brand-soft: #f1faf7;
+  --brand-ring: rgba(23, 146, 124, 0.16);
+
+  /* 辅助色：暖金，用于强调与徽标，避免整屏只有一种绿 */
+  --accent: #e0912f;
+  --accent-light: #fdf2e2;
+
+  /* 文本与描边：带青灰的墨色，比纯黑柔和 */
+  --text: #14201f;
+  --text-2: #46585a;
+  --muted: #8c9a9c;
+  --line: #e4ecea;
+  --line-strong: #d2dfdc;
+
   --bg: #fff;
-  --page-bg: #eef1f4;
-  --danger: #d64545;
-  --danger-line: #f2d5d5;
+  --page-bg: #e9efee;
+  --danger: #d94848;
+  --danger-line: #f4d6d6;
+
+  /* 阴影三档：统一带青绿灰调，避免死黑投影 */
+  --shadow-1: 0 1px 2px rgba(13, 40, 36, 0.04), 0 2px 8px rgba(13, 40, 36, 0.04);
+  --shadow-2: 0 2px 6px rgba(13, 40, 36, 0.05), 0 10px 24px rgba(13, 40, 36, 0.07);
+  --shadow-3: 0 24px 64px rgba(9, 32, 29, 0.16), 0 2px 8px rgba(9, 32, 29, 0.05);
+  --shadow-brand: 0 8px 22px rgba(23, 146, 124, 0.26);
+
+  /* 圆角 */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+
+  /* 动效：缓动曲线与时长统一，避免各处 easing 五花八门 */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 1.24, 0.46, 1);
+  --dur-1: 140ms;
+  --dur-2: 220ms;
+  --dur-3: 360ms;
+
+  /* Element Plus 主题对齐品牌色，避免弹窗按钮仍为默认蓝 */
+  --el-color-primary: #17927c;
+  --el-color-primary-light-3: #4dab99;
+  --el-color-primary-light-5: #83c4b6;
+  --el-color-primary-light-7: #b7ddd4;
+  --el-color-primary-light-8: #d1e9e3;
+  --el-color-primary-light-9: #e8f4f1;
+  --el-color-primary-dark-2: #0b6d5c;
+  --el-border-radius-base: 10px;
+  --el-font-family: inherit;
 }
 
 * {
@@ -28,8 +71,20 @@ body {
   min-height: 100vh;
   background: var(--page-bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
+    'MiSans', 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 桌面端外圈氛围：两侧青绿与暖金柔光，衬托居中的手机容器 */
+body {
+  background:
+    radial-gradient(1100px 520px at 8% -8%, #d5ece5 0%, rgba(213, 236, 229, 0) 62%),
+    radial-gradient(820px 460px at 100% 2%, #f8ecda 0%, rgba(248, 236, 218, 0) 58%),
+    linear-gradient(180deg, #eff4f3 0%, #e5edec 100%);
+  background-attachment: fixed;
 }
 
 a {
@@ -58,7 +113,8 @@ button {
     min-height: calc(100vh - 48px);
     margin: 24px auto;
     border-radius: 32px;
-    box-shadow: 0 24px 60px rgba(16, 24, 40, 0.18);
+    box-shadow: var(--shadow-3);
+    outline: 1px solid rgba(255, 255, 255, 0.7);
     overflow: hidden;
   }
 }
@@ -133,13 +189,13 @@ button {
   flex-direction: column;
   padding: 0 24px 24px;
   min-height: 0;
-  animation: page-in 0.22s ease;
+  animation: page-in var(--dur-3) var(--ease);
 }
 
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -1593,4 +1649,937 @@ button {
   margin-top: 6px;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* ==========================================================================
+   视觉精修层
+   只调整色彩 / 字体 / 阴影 / 动效，不改动宽高、间距与栅格排布
+   ========================================================================== */
+
+/* ---------- 1. 全局细节 ---------- */
+::selection {
+  background: rgba(23, 146, 124, 0.18);
+  color: var(--brand-deep);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cad8d5 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cad8d5;
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aebfbb;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-ring);
+  outline-offset: 2px;
+}
+
+/* 数字等宽，避免统计数值跳动 */
+.stat-card strong,
+.kb-stat strong,
+.spot-dot,
+.detail-meta,
+.conv-item p,
+.msg-source,
+.session-empty,
+.rating-bar {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 2. 字体层级 ---------- */
+.topbar .title,
+.route-section-title,
+.section-title,
+.settings-user h3,
+.intro h3 {
+  letter-spacing: -0.01em;
+}
+
+.topbar .title {
+  font-weight: 700;
+}
+
+.empty p,
+.welcome-title,
+.account-hero h2,
+.login-brand .name,
+.admin-welcome h2 {
+  letter-spacing: -0.02em;
+}
+
+.route-hint,
+.intro p,
+.faq-item p,
+.route-card p {
+  color: var(--text-2);
+}
+
+/* ---------- 3. 按钮 ---------- */
+.btn {
+  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease),
+    background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn.primary {
+  background: linear-gradient(135deg, #22a68d 0%, #12907a 46%, #0b7563 100%);
+  border-color: transparent;
+  box-shadow: var(--shadow-brand);
+  letter-spacing: 0.02em;
+}
+
+.btn.primary:active {
+  background: linear-gradient(135deg, #1a977f 0%, #0f8069 46%, #096252 100%);
+  box-shadow: 0 3px 10px rgba(23, 146, 124, 0.3);
+}
+
+.btn.outline {
+  border-color: var(--line-strong);
+  background: linear-gradient(180deg, #ffffff 0%, #fafcfc 100%);
+  box-shadow: var(--shadow-1);
+  color: var(--text-2);
+}
+
+.logout-btn {
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.logout-btn:active {
+  transform: scale(0.98);
+}
+
+/* ---------- 4. 输入框 ---------- */
+.field {
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.field:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-ring);
+}
+
+.kb-form-field input,
+.kb-form-field textarea {
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.kb-form-field input:focus,
+.kb-form-field textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-ring);
+}
+
+/* ---------- 5. 分段控件与标签 ---------- */
+.main-tabs {
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.main-tab {
+  transition: color var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
+}
+
+.main-tab.active {
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(23, 146, 124, 0.14);
+}
+
+.interest,
+.composer .tag,
+.kb-tab,
+.period-tab,
+.quick-question,
+.tag-options .tag {
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+
+.interest:active,
+.composer .tag:active,
+.kb-tab:active,
+.period-tab:active,
+.quick-question:active,
+.tag-options .tag:active {
+  transform: scale(0.97);
+}
+
+.interest.on,
+.kb-tab.active,
+.tag.on,
+.tag-options .tag.on {
+  box-shadow: 0 2px 10px rgba(23, 146, 124, 0.12);
+}
+
+.period-tab.on {
+  box-shadow: 0 4px 14px rgba(23, 146, 124, 0.24);
+}
+
+/* ---------- 6. 对话气泡 ---------- */
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bubble,
+.msg-bubble {
+  animation: bubble-in var(--dur-2) var(--ease-spring) both;
+}
+
+.bubble.user {
+  background: linear-gradient(135deg, #dff2ec 0%, #eaf7f2 100%);
+  border-radius: 16px 16px 5px 16px;
+  box-shadow: 0 2px 10px rgba(23, 146, 124, 0.1);
+}
+
+.bubble.ai {
+  background: linear-gradient(180deg, #f8fafa 0%, #f2f5f5 100%);
+  border: 1px solid var(--line);
+  border-radius: 16px 16px 16px 5px;
+}
+
+.msg-bubble.user {
+  background: linear-gradient(135deg, #dff2ec 0%, #eaf7f2 100%);
+  border-radius: 14px 14px 4px 14px;
+  box-shadow: 0 2px 10px rgba(23, 146, 124, 0.1);
+}
+
+.msg-bubble.ai {
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+}
+
+/* 回答来源标注：此前无样式，长来源会挤在一行 */
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.sources .tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+/* ---------- 7. 输入区与抽屉 ---------- */
+.composer {
+  background: #fff;
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.composer:focus-within {
+  border-color: rgba(23, 146, 124, 0.45);
+  box-shadow: 0 10px 30px rgba(13, 40, 36, 0.1), 0 0 0 4px rgba(23, 146, 124, 0.08);
+}
+
+.composer .round-btn {
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.composer .round-btn:active {
+  transform: scale(0.94);
+}
+
+.drawer {
+  transition: transform var(--dur-3) var(--ease);
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdfd 100%);
+  box-shadow: 8px 0 40px rgba(9, 32, 29, 0.16);
+}
+
+.mask.show {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.search {
+  background: #f4f8f7;
+  transition: box-shadow var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
+}
+
+.search:focus-within {
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--brand-ring);
+}
+
+.session {
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.session:active {
+  transform: scale(0.985);
+}
+
+.session.active {
+  position: relative;
+  background: linear-gradient(135deg, #e8f6f1 0%, #f2fbf7 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.12);
+}
+
+.session.active::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #22a68d, #0b6d5c);
+}
+
+.avatar,
+.settings-avatar {
+  background: linear-gradient(135deg, #d9f0e9 0%, #eaf7f3 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.1);
+}
+
+/* ---------- 8. 管理端卡片 ---------- */
+.admin-welcome {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #16836f 0%, #12907a 48%, #0b6b5b 100%);
+  box-shadow: 0 10px 28px rgba(15, 90, 78, 0.22);
+}
+
+.admin-welcome::after {
+  content: '';
+  position: absolute;
+  right: -46px;
+  top: -56px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+
+.admin-welcome h2 {
+  position: relative;
+  color: #fff;
+}
+
+.admin-welcome p {
+  position: relative;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.admin-card {
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.admin-card svg {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #e8f6f1 0%, #f4fbf9 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.1);
+  transition: transform var(--dur-2) var(--ease-spring), background var(--dur-2) var(--ease);
+}
+
+/* 列表类卡片统一入场节奏 */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.admin-grid .admin-card,
+.route-card,
+.kb-doc,
+.faq-item,
+.conv-item,
+.stat-card,
+.kb-stat div,
+.spot {
+  animation: rise-in var(--dur-3) var(--ease) both;
+}
+
+.admin-grid .admin-card:nth-child(2),
+.route-card:nth-child(2),
+.kb-doc:nth-child(2),
+.faq-item:nth-child(2),
+.conv-item:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.admin-grid .admin-card:nth-child(3),
+.route-card:nth-child(3),
+.kb-doc:nth-child(3),
+.faq-item:nth-child(3),
+.conv-item:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.admin-grid .admin-card:nth-child(4),
+.route-card:nth-child(4),
+.kb-doc:nth-child(4),
+.faq-item:nth-child(4),
+.conv-item:nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.admin-grid .admin-card:nth-child(5),
+.route-card:nth-child(5),
+.kb-doc:nth-child(5),
+.faq-item:nth-child(5),
+.conv-item:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+.admin-grid .admin-card:nth-child(n + 6),
+.route-card:nth-child(n + 6),
+.kb-doc:nth-child(n + 6),
+.faq-item:nth-child(n + 6),
+.conv-item:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+/* ---------- 9. 统计与进度 ---------- */
+.stat-card,
+.kb-stat div {
+  background: linear-gradient(180deg, #ffffff 0%, #f6faf9 100%);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.stat-card strong,
+.kb-stat strong {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #22a68d 0%, #0b6d5c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bar-track {
+  background: #eaf1ef;
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.bar-fill {
+  background: linear-gradient(90deg, #22a68d 0%, #12907a 100%);
+  transform-origin: left center;
+  animation: bar-grow 900ms var(--ease) both;
+}
+
+/* ---------- 10. 知识库与路线 ---------- */
+.kb-doc,
+.faq-item,
+.conv-item,
+.route-card {
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
+}
+
+.kb-icon {
+  background: linear-gradient(135deg, #e8f6f1 0%, #d8efe8 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.1);
+}
+
+.faq-meta span {
+  background: #f1f6f5;
+  color: var(--text-2);
+}
+
+.route-cover {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(150px 150px at 82% 16%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(140deg, #2fb198 0%, #12907a 46%, #0a6555 100%);
+  box-shadow: 0 12px 28px rgba(11, 90, 78, 0.2);
+}
+
+.route-cover svg {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.18));
+}
+
+.route-card:active {
+  transform: scale(0.99);
+}
+
+.route-card .meta span {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.spot-dot {
+  background: linear-gradient(135deg, #22a68d 0%, #0b6d5c 100%);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(23, 146, 124, 0.26);
+}
+
+.spot-edit-index {
+  background: linear-gradient(135deg, #e8f6f1 0%, #d9f0e9 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.12);
+}
+
+/* ---------- 11. 登录与欢迎页氛围 ---------- */
+.login-page {
+  position: relative;
+  overflow: hidden;
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: -150px;
+  left: 50%;
+  width: 440px;
+  height: 440px;
+  margin-left: -220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(23, 146, 124, 0.16), rgba(23, 146, 124, 0) 66%);
+  pointer-events: none;
+}
+
+.login-brand,
+.login-bottom {
+  position: relative;
+}
+
+.login-brand .logo,
+.welcome-logo {
+  filter: drop-shadow(0 12px 26px rgba(23, 146, 124, 0.26));
+}
+
+.login-brand .name {
+  background: linear-gradient(135deg, #1fa38b 0%, #0b6d5c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-help {
+  position: relative;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-2);
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.checkbox {
+  border-color: #c3cbc9;
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+}
+
+.agreement input:checked + .checkbox {
+  background: linear-gradient(135deg, #22a68d, #0b6d5c);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+
+.agreement a {
+  color: var(--brand-dark);
+  border-bottom: 1px solid rgba(23, 146, 124, 0.28);
+}
+
+@keyframes logo-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.welcome-logo {
+  animation: logo-float 4.2s ease-in-out infinite;
+}
+
+.welcome-title {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.28;
+  margin-top: 26px;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #14201f 0%, #0f7a66 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.intro {
+  position: relative;
+}
+
+.intro h3 {
+  position: relative;
+}
+
+.intro h3::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #22a68d, #0b6d5c);
+}
+
+/* 首次进入的引导 logo 轻微呼吸，提示「这里可以开始」 */
+@keyframes logo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+.empty .logo {
+  filter: drop-shadow(0 10px 24px rgba(23, 146, 124, 0.24));
+  animation: logo-breathe 4s ease-in-out infinite;
+}
+
+/* ---------- 12. 设置页 ---------- */
+.settings-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdfc 100%);
+  box-shadow: var(--shadow-2);
+}
+
+.role-chip {
+  background: linear-gradient(135deg, #e8f6f1 0%, #d9f0e9 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.14);
+}
+
+/* ---------- 13. 桌面端悬停反馈（触屏不触发） ---------- */
+@media (hover: hover) and (min-width: 768px) {
+  .admin-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(23, 146, 124, 0.22);
+    box-shadow: var(--shadow-2);
+  }
+
+  .admin-card:hover svg {
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  .kb-doc:hover,
+  .faq-item:hover,
+  .conv-item:hover,
+  .route-card:hover {
+    box-shadow: var(--shadow-2);
+    border-color: var(--line-strong);
+  }
+
+  .btn.primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(23, 146, 124, 0.32);
+  }
+
+  .quick-question:hover {
+    transform: translateX(2px);
+    box-shadow: var(--shadow-2);
+  }
+
+  .session:hover {
+    background: rgba(23, 146, 124, 0.06);
+  }
+
+  .session.active:hover {
+    background: linear-gradient(135deg, #e2f4ee 0%, #eefaf5 100%);
+  }
+
+  .login-help:hover {
+    border-color: rgba(23, 146, 124, 0.28);
+    background: #fff;
+    color: var(--brand-dark);
+  }
+
+  .sources .tag:hover {
+    border-color: rgba(23, 146, 124, 0.35);
+    background: #fff;
+    color: var(--brand-dark);
+  }
+}
+
+/* ---------- 14. 降低动效偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 15. 细节修正 ---------- */
+
+/* Chrome 自动填充会把输入框涂成淡蓝，这里拉回白底墨字 */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px #fff inset;
+  caret-color: var(--text);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* 辅助说明文字：原来的浅灰在桌面端几乎看不见 */
+.phone-note,
+.account-hero p,
+.account-foot,
+.agreement {
+  color: var(--text-2);
+}
+
+/* 登录页底部补一层柔光，避免下半屏死白 */
+.login-page::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -220px;
+  width: 560px;
+  height: 560px;
+  margin-left: -280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(23, 146, 124, 0.1), rgba(23, 146, 124, 0) 68%);
+  pointer-events: none;
+}
+
+/* 欢迎页：中段用山峦水印填充留白 */
+.welcome-page {
+  position: relative;
+  overflow: hidden;
+}
+
+.welcome-page::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 72px;
+  height: 190px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 160'%3E%3Cpath d='M0 120 L70 60 L120 96 L180 40 L240 100 L300 62 L400 130 L400 160 L0 160Z' fill='%2317907a' opacity='.12'/%3E%3Cpath d='M0 140 L60 96 L130 128 L200 84 L268 124 L340 96 L400 140 L400 160 L0 160Z' fill='%2317907a' opacity='.08'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 100% auto;
+  pointer-events: none;
+}
+
+/* 对话页空态：中央一层极淡光晕 */
+.chat-thread:not(.has-msg) {
+  background: radial-gradient(
+    440px 340px at 50% 42%,
+    rgba(23, 146, 124, 0.09),
+    rgba(23, 146, 124, 0) 70%
+  );
+}
+
+.empty p {
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+/* 顶栏图标加浅底，提升可点性与层次 */
+.topbar .icon-btn {
+  border-radius: 12px;
+  background: #ecf4f2;
+  color: var(--text-2);
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.topbar .icon-btn svg {
+  stroke-width: 2;
+}
+
+.topbar .icon-btn:active {
+  transform: scale(0.92);
+  background: var(--brand-light);
+  color: var(--brand-dark);
+}
+
+/* 快捷问题：左侧品牌强调条 */
+.quick-question {
+  border-left: 3px solid rgba(23, 146, 124, 0.22);
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdfc 100%);
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+
+.quick-question:hover {
+  border-left-color: var(--brand);
+}
+
+/* 路线卡片：左侧品牌竖条 */
+.route-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.route-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #22a68d, #0b6d5c);
+  opacity: 0.5;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.route-card:hover::before {
+  opacity: 1;
+}
+
+/* 登录身份按钮：图标做品牌色底块，避免整屏只有描边按钮 */
+.login-bottom .btn.outline svg {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #e8f6f1 0%, #f5fcfa 100%);
+  box-shadow: inset 0 0 0 1px rgba(23, 146, 124, 0.1);
+  stroke: var(--brand);
+}
+
+.login-bottom .btn.outline {
+  gap: 12px;
+}
+
+.agreement {
+  font-size: 13px;
+}
+
+/* 欢迎页标题：让渐变能被看出来 */
+.welcome-title {
+  background: linear-gradient(135deg, #14201f 0%, #0f7a66 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 区块标题加装饰短线 */
+.route-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.route-section-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #22a68d, #0b6d5c);
+}
+
+/* 触屏按下反馈统一 */
+.admin-card:active,
+.kb-doc:active,
+.faq-item:active,
+.conv-item:active,
+.quick-question:active {
+  transform: scale(0.99);
+  box-shadow: var(--shadow-1);
+}
+
+/* 管理卡片改为三列：五张卡片排成 4+1 会留孤卡 */
+.admin-grid {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+/* Element Plus 组件对齐品牌色 */
+.el-button--primary {
+  --el-button-bg-color: #17927c;
+  --el-button-border-color: #17927c;
+  --el-button-hover-bg-color: #22a68d;
+  --el-button-hover-border-color: #22a68d;
+  --el-button-active-bg-color: #0b6d5c;
+  --el-button-active-border-color: #0b6d5c;
+}
+
+.el-dialog {
+  border-radius: 18px;
+}
+
+.el-message {
+  border-radius: 12px;
 }
