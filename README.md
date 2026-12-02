@@ -278,16 +278,21 @@ mysql -u root -p -e "SELECT VERSION();"
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scenic_guide DEFAULT CHARSET utf8mb4;"
 
 # 建表（12 张）
-mysql -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
 
 # 灌种子（62 条，含演示账号）
-mysql -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+
+# 增量迁移（会话归档字段、欢迎页配置项，需按文件名顺序执行）
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202001__conversation_archive.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202002__welcome_page_config.sql
 
 # 验证
 mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
 ```
 
-> 迁移脚本要按顺序执行：先建表再灌数据。若提示表已存在，说明库已初始化过，可跳过。
+> 迁移脚本要按顺序执行：先建表再灌数据，最后执行增量迁移。若提示表已存在，说明库已初始化过，可跳过对应脚本。
+> Windows 命令行客户端默认可能使用 GBK，导入含中文的脚本务必带 `--default-character-set=utf8mb4`，否则会报 `Incorrect string value` 或写入乱码。
 
 ### 6.3 第三步：启动后端
 

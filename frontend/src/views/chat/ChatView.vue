@@ -183,7 +183,11 @@ async function removeSession(session: VisitorConversationItem) {
   }
   try {
     await deleteConversation(session.id)
-    if (conversationId.value === session.id) newChat()
+    if (conversationId.value === session.id) {
+      messages.value = []
+      conversationId.value = null
+      rated.value = false
+    }
     showToast('已删除会话', 'success')
     await loadSessions()
   } catch {

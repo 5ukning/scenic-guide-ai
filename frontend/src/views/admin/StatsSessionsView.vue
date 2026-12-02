@@ -40,7 +40,8 @@ function metaOf(session: ConversationItem): string {
 }
 
 function timeOf(session: ConversationItem): string {
-  return session.updatedAt ? session.updatedAt.slice(5, 16) : session.createdAt.slice(5, 16)
+  const raw = session.updatedAt || session.createdAt
+  return raw ? raw.slice(5, 16).replace('T', ' ') : ''
 }
 
 function openDetail(session: ConversationItem) {
