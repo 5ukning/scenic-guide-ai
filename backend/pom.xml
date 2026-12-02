@@ -25,6 +25,7 @@
         <springdoc.version>2.6.0</springdoc.version>
         <spotless.version>2.43.0</spotless.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <tika.version>2.9.2</tika.version>
     </properties>
 
     <dependencies>
@@ -99,6 +100,16 @@
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>${tika.version}</version>
         </dependency>
     </dependencies>
 
