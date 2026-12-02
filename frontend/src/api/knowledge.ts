@@ -7,6 +7,7 @@
  *  - `POST /api/knowledge/faqs`（新增）
  *  - `PUT /api/knowledge/faqs/{id}`（编辑）
  *  - `DELETE /api/knowledge/faqs/{id}`（删除）
+ *  - `POST /api/knowledge/faqs/import`（批量导入 FAQ，txt 每行「问题<TAB>答案」）
  *  - `POST /api/knowledge/documents`（上传文档，multipart 字段名 file）
  *  - `GET /api/knowledge/documents`（分页查询文档）
  *  - `GET /api/knowledge/documents/{id}`（文档详情含切片）
@@ -58,6 +59,20 @@ export function updateFaq(id: number, data: FaqSaveRequest): Promise<FaqItem> {
 /** 删除 FAQ。 */
 export function deleteFaq(id: number): Promise<void> {
   return request.delete<void>(`/knowledge/faqs/${id}`)
+}
+
+/** 批量导入结果：失败明细格式「第N行: 原因」。 */
+export interface FaqImportResult {
+  successCount: number
+  failCount: number
+  errors: string[]
+}
+
+/** 批量导入 FAQ（txt 文件，每行「问题<TAB>答案」，空行与 # 注释跳过）。 */
+export function importFaqs(file: File): Promise<FaqImportResult> {
+  const form = new FormData()
+  form.append('file', file)
+  return request.post<FaqImportResult>('/knowledge/faqs/import', form)
 }
 
 // ---------- M1 文档管理 ----------
