@@ -62,9 +62,16 @@ function openDetail(session: ConversationItem) {
     <div class="scroll">
       <p v-if="loading && sessions.length === 0" class="route-hint">加载中…</p>
       <p v-else-if="sessions.length === 0" class="route-hint">暂无会话记录，游客提问后会在这里出现。</p>
-      <div v-for="session in sessions" :key="session.id" class="conv-item" @click="openDetail(session)">
-        <h4>{{ titleOf(session) }}</h4>
-        <p><span>{{ metaOf(session) }}</span><span>{{ timeOf(session) }}</span></p>
+      <div class="conv-grid">
+        <div
+          v-for="session in sessions"
+          :key="session.id"
+          class="conv-item"
+          @click="openDetail(session)"
+        >
+          <h4>{{ titleOf(session) }}</h4>
+          <p><span>{{ metaOf(session) }}</span><span>{{ timeOf(session) }}</span></p>
+        </div>
       </div>
       <button
         v-if="hasMore"

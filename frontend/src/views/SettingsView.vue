@@ -65,7 +65,7 @@ function logout() {
 </script>
 
 <template>
-  <section class="page">
+  <section class="page settings-page">
     <div class="topbar">
       <button class="icon-btn" type="button" aria-label="返回" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>

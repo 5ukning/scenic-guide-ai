@@ -231,18 +231,20 @@ async function handleDelete(row: FaqItem) {
       <div v-else-if="docs.length === 0" class="empty" style="padding: 30px 0">
         <p style="font-size: 14px; color: var(--muted)">暂无文档，点击上方「上传文档」添加</p>
       </div>
-      <div
-        v-for="doc in docs"
-        :key="doc.id"
-        class="kb-doc"
-        @click="router.push(`/admin/kb/edit?id=${doc.id}`)"
-      >
-        <div class="kb-icon">{{ doc.fileType.toUpperCase() }}</div>
-        <div class="kb-info">
-          <h4>{{ doc.title }}</h4>
-          <p>{{ docMeta(doc) }}</p>
+      <div class="kb-grid">
+        <div
+          v-for="doc in docs"
+          :key="doc.id"
+          class="kb-doc"
+          @click="router.push(`/admin/kb/edit?id=${doc.id}`)"
+        >
+          <div class="kb-icon">{{ doc.fileType.toUpperCase() }}</div>
+          <div class="kb-info">
+            <h4>{{ doc.title }}</h4>
+            <p>{{ docMeta(doc) }}</p>
+          </div>
+          <span style="color: #a0a6ad">›</span>
         </div>
-        <span style="color: #a0a6ad">›</span>
       </div>
     </div>
 
@@ -271,13 +273,15 @@ async function handleDelete(row: FaqItem) {
       <div v-else-if="faqs.length === 0" class="empty" style="padding: 30px 0">
         <p style="font-size: 14px; color: var(--muted)">暂无 FAQ，点击上方「新增 FAQ」添加</p>
       </div>
-      <div v-for="faq in faqs" :key="faq.id" class="faq-item" @click="openEdit(faq)">
-        <h4>{{ faq.question }}</h4>
-        <p>{{ faq.answer }}</p>
-        <div class="faq-meta">
-          <span>{{ faq.enabled ? '启用' : '停用' }}</span>
-          <span @click.stop="openEdit(faq)">编辑</span>
-          <span style="cursor: pointer" @click.stop="handleDelete(faq)">删除</span>
+      <div class="kb-grid">
+        <div v-for="faq in faqs" :key="faq.id" class="faq-item" @click="openEdit(faq)">
+          <h4>{{ faq.question }}</h4>
+          <p>{{ faq.answer }}</p>
+          <div class="faq-meta">
+            <span>{{ faq.enabled ? '启用' : '停用' }}</span>
+            <span @click.stop="openEdit(faq)">编辑</span>
+            <span style="cursor: pointer" @click.stop="handleDelete(faq)">删除</span>
+          </div>
         </div>
       </div>
     </div>

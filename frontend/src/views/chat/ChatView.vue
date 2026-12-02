@@ -228,7 +228,7 @@ function toggleSearch() {
     </div>
 
     <div class="topbar">
-      <button class="icon-btn" type="button" aria-label="历史对话" @click="drawerOpen = true">
+      <button class="icon-btn history-btn" type="button" aria-label="历史对话" @click="drawerOpen = true">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       <div class="spacer"></div>

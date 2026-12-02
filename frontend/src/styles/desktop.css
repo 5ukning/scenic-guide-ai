@@ -1,0 +1,250 @@
+/*
+ * 桌面端布局层（≥960px）
+ *
+ * 设计原则：
+ * 1. 全部规则包裹在媒体查询内 —— 手机端（<1024px）一行输出都不变，零回归风险；
+ * 2. 断点依据「视口宽度」而非 UA 嗅探 —— 平板横屏、浏览器缩放、外接显示器都能正确落位，
+ *    UA 判断在 iPad/二合一设备上必然误判；
+ * 3. 只改「外壳宽度 + 分栏方式 + 内容限宽」，不改任何组件内部尺寸，视觉基调与移动端保持一致。
+ *
+ * 引入顺序：main.css 之后（见 src/main.ts），确保同断点规则以本文件为准。
+ */
+
+@media (min-width: 960px) {
+  /* ========== 1. 外壳：从「手机容器」升级为宽屏应用容器 ========== */
+  .app {
+    max-width: 1240px;
+  }
+
+  /* ========== 2. 单列页面：内容居中限宽，避免文字行长失控 ========== */
+  .page {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 0 48px 40px;
+  }
+
+  /* 登录 / 欢迎页：本质是「一张引导卡」，内容限窄才有呼吸感（外壳仍可宽） */
+  .page.login-page {
+    max-width: 900px;
+  }
+
+  .page.welcome-page {
+    max-width: 520px;
+    justify-content: center;
+    padding-bottom: 150px;
+  }
+
+  /* 桌面端撑满整屏，logo 的上外边距会破坏居中，改为由 flex 分配 */
+  .welcome-page .welcome-logo {
+    margin-top: 0;
+  }
+
+  /* 按钮不再吸底（fit-content 页面里 margin-top:auto 会把它拽到最底） */
+  .welcome-page .welcome-btn {
+    margin-top: 36px;
+  }
+
+  /* 山峦水印固定宽度，避免随容器拉宽后变形、与按钮叠在一起 */
+  .welcome-page::before {
+    bottom: 0;
+    height: 150px;
+    background-size: 460px auto;
+    opacity: 0.85;
+  }
+
+  /* 登录页按钮与协议区限宽，避免胶囊按钮被拉成通栏长条 */
+  .login-page .login-bottom {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto auto;
+  }
+
+  /* 桌面端整屏更高，让品牌区与操作区把剩余空间分摊，内容垂直居中 */
+  .login-page .login-brand {
+    margin-top: auto;
+  }
+
+  /* 账号登录页表单区同理 */
+  .account-body {
+    width: 100%;
+    max-width: 420px;
+    margin: 24px auto 0;
+    justify-content: center;
+  }
+
+  /* 账号设置页：表单类页面限窄，输入框与按钮不拉成通栏 */
+  .page.settings-page {
+    max-width: 620px;
+  }
+
+  /* 路线详情：阅读型页面限窄，封面按比例长高而不是被拉成扁条 */
+  .page.route-detail-page {
+    max-width: 780px;
+  }
+
+  .route-detail-page .route-cover {
+    height: auto;
+    aspect-ratio: 16 / 5;
+  }
+
+  /* 配置 / 编辑 / 详情类页面：内容量少，宽屏下拉满会显得空 */
+  .page.narrow-page {
+    max-width: 780px;
+  }
+
+  /* 主操作按钮不再通栏（900px 的胶囊按钮只会显得廉价） */
+  .page .btn.primary {
+    max-width: 340px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* 编辑页底部的次级操作（保存 / 删除）同样收窄居中 */
+  .page.narrow-page > .btn {
+    max-width: 340px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* 协议吸底会让上面的内容无法居中，改为跟随表单 */
+  .account-body .account-foot {
+    margin-top: 48px;
+  }
+
+  /* ========== 3. 对话页：左侧常驻会话栏 + 右侧对话区 ========== */
+  /* :has() 只在「含抽屉的页面」= 对话页生效，其他页面仍是单列 */
+  .app:has(> .drawer) {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    height: calc(100vh - 48px);
+  }
+
+  /* 常驻侧栏后不再需要遮罩 */
+  .app:has(> .drawer) > .mask {
+    display: none;
+  }
+
+  /* 抽屉从「滑入浮层」转为「固定栏位」 */
+  .app:has(> .drawer) > .drawer {
+    position: relative;
+    inset: auto;
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    max-width: none;
+    height: 100%;
+    padding: 22px 12px 12px;
+    border-right: 1px solid var(--line);
+    background: linear-gradient(180deg, #fbfdfc 0%, #f5faf8 100%);
+    box-shadow: none;
+    transform: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 2;
+  }
+
+  .app:has(> .drawer) > .page {
+    grid-column: 2;
+    grid-row: 1;
+    height: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 44px 24px;
+  }
+
+  /* 会话栏底部账号区：贴着栏底，列表滚动时不跟着跑 */
+  .app:has(> .drawer) .drawer-footer {
+    position: sticky;
+    bottom: -12px;
+    margin-top: 16px;
+    padding: 12px 10px 14px;
+    background: #f8fbfa;
+    box-shadow: 0 -8px 16px -8px rgba(9, 32, 29, 0.08);
+  }
+
+  /* 鼠标环境补 hover 反馈（触屏端由 :active 兜底） */
+  .app:has(> .drawer) .session:hover {
+    background: rgba(23, 146, 124, 0.07);
+  }
+
+  .app:has(> .drawer) .session.active:hover {
+    background: linear-gradient(135deg, #e8f6f1 0%, #f2fbf7 100%);
+  }
+
+  /* 侧栏常驻后，左上「历史对话」按钮失去意义 */
+  .history-btn {
+    display: none;
+  }
+
+  /* 补回页面标题，填补隐藏按钮后的左上空白 */
+  .app:has(> .drawer) .topbar::before {
+    content: '智能问答';
+    padding-left: 2px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  /* 对话区加宽后气泡不铺满，限制阅读行长 */
+  .app:has(> .drawer) .bubble {
+    max-width: 76%;
+  }
+
+  /* ========== 4. 列表：宽屏改双列，一屏信息量翻倍 ========== */
+  /* 卡片自带 margin-bottom 提供行距，这里只补列间距 */
+  .route-grid,
+  .kb-grid,
+  .conv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+  }
+
+  /* ========== 5. 管理首页：5 张功能卡单行铺满，不留孤卡 ========== */
+  .admin-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  /* ========== 6. 统计卡片：按实际张数自适应铺满，不留空列 ========== */
+  .stat-cards {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+  }
+
+  /* ========== 7. 宽屏下的整行控件收窄，避免「长条按钮」 ========== */
+  /* 页签平分通栏在手机上合理，宽屏上会显得松垮 */
+  .kb-tabs {
+    max-width: 440px;
+  }
+
+  /* 页面级按钮改为自适应宽度，长条按钮只在移动端成立 */
+  .kb-actions .btn,
+  .scroll > .btn {
+    flex: none;
+    width: auto;
+    padding: 0 28px;
+  }
+}
+
+/* 超宽屏（≥1440px）：进一步放宽外壳与内容区，避免两侧大面积留白 */
+@media (min-width: 1440px) {
+  .app {
+    max-width: 1360px;
+  }
+
+  .page {
+    max-width: 1000px;
+  }
+
+  .app:has(> .drawer) > .page {
+    max-width: 960px;
+  }
+
+  .app:has(> .drawer) > .drawer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
