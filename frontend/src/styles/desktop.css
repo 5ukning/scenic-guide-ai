@@ -100,6 +100,13 @@
     margin-right: auto;
   }
 
+  /* 已经限窄的页面里，按钮与输入框 / 文案块同宽更协调，不再二次收窄 */
+  .account-body .btn.primary,
+  .page.settings-page .btn.primary,
+  .page.welcome-page .btn.primary {
+    max-width: none;
+  }
+
   /* 编辑页底部的次级操作（保存 / 删除）同样收窄居中 */
   .page.narrow-page > .btn {
     max-width: 340px;
