@@ -1387,3 +1387,73 @@ button {
 .logout-btn:active {
   background: #fff5f5;
 }
+
+/* 会话管理：标题省略、操作菜单、空态 */
+.session-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-empty {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 8px 14px;
+}
+
+.session-actions {
+  display: flex;
+  gap: 8px;
+  padding: 6px 14px 10px;
+}
+
+.session-actions button {
+  flex: 1;
+  border: 1px solid #e6e8eb;
+  background: #fff;
+  border-radius: 10px;
+  padding: 7px 0;
+  font-size: 13px;
+  color: #4a5158;
+  cursor: pointer;
+}
+
+.session-actions button.danger {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.drawer-user {
+  flex: 1;
+  font-size: 14px;
+  color: #3c434b;
+}
+
+/* 对话评价 */
+.rating-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  padding: 12px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rating-star {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #e6e8eb;
+  background: #fff;
+  border-radius: 50%;
+  font-size: 13px;
+  color: #4a5158;
+  cursor: pointer;
+}
+
+.rating-star:active {
+  background: var(--brand-light);
+  color: var(--brand);
+  border-color: var(--brand);
+}

@@ -22,6 +22,25 @@ export interface SourceRef {
 export interface ChatRequest {
   conversationId?: number | null
   question: string
+  /** 问答模式：NORMAL 常速 / DEEP 深度讲解 / SEARCH 知识库检索。 */
+  mode?: 'NORMAL' | 'DEEP' | 'SEARCH'
+}
+
+/** 游客端历史会话摘要（GET /api/chat/conversations）。 */
+export interface VisitorConversationItem {
+  id: number
+  title: string
+  lastMessage?: string | null
+  messageCount: number
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** 会话更新请求：标题与归档标记均可选。 */
+export interface ConversationUpdateRequest {
+  title?: string
+  archived?: boolean
 }
 
 /** api.yaml ChatResponse.data。 */
@@ -76,4 +95,25 @@ export function listChatMessages(conversationId: number): Promise<MessageListDat
 /** 提交会话满意度评价（1~5 分）。 */
 export function submitFeedback(data: FeedbackRequest): Promise<{ id: number }> {
   return request.post<{ id: number }>('/feedback', data)
+}
+
+/** 当前游客的历史会话列表；keyword 匹配标题或消息正文。 */
+export function listConversations(params?: {
+  keyword?: string
+  archived?: boolean
+}): Promise<VisitorConversationItem[]> {
+  return request.get<VisitorConversationItem[]>('/chat/conversations', { params })
+}
+
+/** 重命名 / 归档 / 取消归档会话。 */
+export function updateConversation(
+  id: number,
+  data: ConversationUpdateRequest,
+): Promise<VisitorConversationItem> {
+  return request.put<VisitorConversationItem>(`/chat/conversations/${id}`, data)
+}
+
+/** 删除会话及其全部消息。 */
+export function deleteConversation(id: number): Promise<void> {
+  return request.delete<void>(`/chat/conversations/${id}`)
 }
