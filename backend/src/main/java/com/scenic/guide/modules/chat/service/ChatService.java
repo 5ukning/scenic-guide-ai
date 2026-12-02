@@ -53,6 +53,15 @@ public class ChatService {
     /** 契约约定：多轮上下文取最近 6 条消息。 */
     private static final int CONTEXT_MESSAGE_COUNT = 6;
 
+    /** 深度讲解模式：放宽多轮上下文窗口，便于追问式讲解。 */
+    private static final int DEEP_CONTEXT_MESSAGE_COUNT = 12;
+
+    /** 问答模式：深度讲解。 */
+    private static final String MODE_DEEP = "DEEP";
+
+    /** 问答模式：强制知识库检索（跳过 FAQ 直返）。 */
+    private static final String MODE_SEARCH = "SEARCH";
+
     /** 欢迎语配置键，对应 system_config.config_key。 */
     private static final String WELCOME_CONFIG_KEY = "welcome_message";
 
@@ -90,13 +99,14 @@ public class ChatService {
     @Transactional
     public ChatAnswerData ask(ChatRequest request) {
         String question = request.getQuestion().strip();
+        String mode = request.getMode() == null ? "" : request.getMode().strip().toUpperCase();
         Conversation conversation = resolveConversation(request.getConversationId(), question);
 
         LocalDateTime now = LocalDateTime.now();
         saveMessage(conversation.getId(), "VISITOR", question, null, now);
 
-        // 1. FAQ 命中：直接返回，不走大模型
-        Faq faqHit = matchFaq(question);
+        // 1. FAQ 命中：直接返回，不走大模型；SEARCH 模式跳过，强制走知识库检索
+        Faq faqHit = MODE_SEARCH.equals(mode) ? null : matchFaq(question);
         if (faqHit != null) {
             List<SourceRef> sources = List.of(SourceRef.ofFaq(faqHit.getQuestion(), faqHit.getAnswer()));
             saveMessage(conversation.getId(), "ASSISTANT", faqHit.getAnswer(), toJson(sources), now);
@@ -113,8 +123,9 @@ public class ChatService {
             return new ChatAnswerData(conversation.getId(), NO_CONTENT_ANSWER, sources);
         }
 
-        // 3. 拼 prompt（知识片段 + 最近 6 条上下文）调大模型
-        String prompt = buildPrompt(question, hits, recentMessages(conversation.getId()));
+        // 3. 拼 prompt（知识片段 + 最近若干条上下文）调大模型
+        int contextCount = MODE_DEEP.equals(mode) ? DEEP_CONTEXT_MESSAGE_COUNT : CONTEXT_MESSAGE_COUNT;
+        String prompt = buildPrompt(question, hits, recentMessages(conversation.getId(), contextCount));
         LlmResult result = llmGateway.generate(SYSTEM_PROMPT, prompt);
         List<SourceRef> sources = hits.stream()
                 .map(hit -> new SourceRef(hit.chunkId(), hit.documentTitle(), hit.source(), hit.content()))
@@ -161,6 +172,7 @@ public class ChatService {
             Conversation conversation = new Conversation();
             conversation.setVisitorRef(currentUsername());
             conversation.setTitle(question.length() > 200 ? question.substring(0, 200) : question);
+            conversation.setArchived(0);
             conversation.setCreatedAt(now);
             conversation.setUpdatedAt(now);
             conversationMapper.insert(conversation);
@@ -234,12 +246,12 @@ public class ChatService {
         return grams;
     }
 
-    private List<Message> recentMessages(Long conversationId) {
+    private List<Message> recentMessages(Long conversationId, int limit) {
         List<Message> all = messageMapper.selectList(
                 new LambdaQueryWrapper<Message>()
                         .eq(Message::getConversationId, conversationId)
                         .orderByDesc(Message::getId)
-                        .last("LIMIT " + CONTEXT_MESSAGE_COUNT));
+                        .last("LIMIT " + limit));
         List<Message> ordered = new ArrayList<>(all);
         Collections.reverse(ordered);
         return ordered;

@@ -14,6 +14,12 @@ public class ChatRequest {
     @NotBlank(message = "提问内容不能为空")
     private String question;
 
+    /**
+     * 问答模式，缺省 NORMAL：
+     * NORMAL 常速；DEEP 深度讲解（扩大多轮上下文窗口）；SEARCH 强制知识库检索（跳过 FAQ 直返）。
+     */
+    private String mode;
+
     public Long getConversationId() {
         return conversationId;
     }
@@ -28,5 +34,13 @@ public class ChatRequest {
 
     public void setQuestion(String question) {
         this.question = question;
+    }
+
+    public String getMode() {
+        return mode;
+    }
+
+    public void setMode(String mode) {
+        this.mode = mode;
     }
 }
