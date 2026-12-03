@@ -38,7 +38,13 @@ services:
       LLM_CLOUD_BASE_URL: ${LLM_CLOUD_BASE_URL:-}
       LLM_CLOUD_API_KEY: ${LLM_CLOUD_API_KEY:-}
       LLM_CLOUD_MODEL: ${LLM_CLOUD_MODEL:-}
+      # 本地 Ollama 模式：宿主机安装 Ollama 后用 host.docker.internal 访问
+      # （Linux 上需下方 extra_hosts 映射，容器内 localhost:11434 是容器自己，连不上）
+      LLM_OLLAMA_BASE_URL: ${LLM_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_OLLAMA_MODEL: ${LLM_OLLAMA_MODEL:-qwen2.5:3b-instruct}
       TZ: Asia/Shanghai
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     ports:
       - '${BACKEND_PORT:-8080}:8080'
     depends_on:
