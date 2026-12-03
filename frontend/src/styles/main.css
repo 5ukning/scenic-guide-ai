@@ -63,14 +63,10 @@ button {
   }
 }
 
-/* 平板端（≥768px）：容器加宽，页面内边距加大，状态栏隐藏，卡片支持悬停反馈 */
+/* 平板端（≥768px）：容器加宽，页面内边距加大，卡片支持悬停反馈 */
 @media (min-width: 768px) {
   .app {
     max-width: 640px;
-  }
-
-  .statusbar {
-    display: none;
   }
 
   .page {
@@ -128,51 +124,6 @@ button {
   .stat-cards {
     gap: 16px;
   }
-}
-
-/* 状态栏（装饰，对齐原型） */
-.statusbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  flex: 0 0 44px;
-  padding: 0 24px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.statusbar__icons {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.statusbar__icons .dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.statusbar__icons .battery {
-  width: 20px;
-  height: 10px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  position: relative;
-}
-
-.statusbar__icons .battery::after {
-  content: '';
-  position: absolute;
-  right: -3px;
-  top: 2px;
-  width: 2px;
-  height: 4px;
-  background: currentColor;
-  border-radius: 0 2px 2px 0;
 }
 
 /* 页面：占据容器剩余高度，纵向布局 */
