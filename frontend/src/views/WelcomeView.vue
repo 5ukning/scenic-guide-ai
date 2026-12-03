@@ -38,5 +38,6 @@ onMounted(async () => {
       <p>{{ disclaimer }}</p>
     </div>
     <button class="btn primary welcome-btn" type="button" @click="router.push('/chat')">开启导览</button>
+    <p class="demo-note">该网站仅用于演示</p>
   </section>
 </template>
