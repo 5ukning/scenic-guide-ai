@@ -40,7 +40,7 @@ import java.util.Set;
 /**
  * 问答业务逻辑（M2）：
  * FAQ 命中直返 → 未命中走知识库检索（top5）拼 prompt 调大模型 → 带来源标注回答落库。
- * 知识库无命中返回固定文案，禁止编造答案。
+ * 知识库无命中走寒暄/引导分支（仍调大模型但严禁编造事实），模型不可用时返回固定文案。
  */
 @Service
 public class ChatService {
@@ -86,6 +86,14 @@ public class ChatService {
             3. 若知识片段与问题无关，直接回答"知识库中没有相关内容"。
             """;
 
+    /** 知识库无命中时的寒暄提示词：允许友好回应，但严禁编造景区事实。 */
+    private static final String SMALL_TALK_PROMPT = """
+            你是青岚山景区的智能导览客服。游客的这句话没有命中景区知识库，可能是问候、感谢、闲聊或与景区无关的问题。请严格遵守：
+            1. 问候、感谢、告别等正常寒暄要友好简短地回应，并引导游客咨询景区相关问题（开放时间、门票、路线推荐、景点介绍等）。
+            2. 严禁编造任何景区事实（时间、价格、地点、设施等）；游客询问景区事实而知识库未命中时，说明暂未收录该信息并建议换个问法。
+            3. 回答控制在 100 字以内。
+            """;
+
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
     private final SystemConfigMapper systemConfigMapper;
@@ -125,13 +133,14 @@ public class ChatService {
             return new ChatAnswerData(conversation.getId(), faqHit.getAnswer(), sources);
         }
 
-        // 2. 知识库检索 top5
+        // 2. 知识库检索 top5；无命中时不再直接兜底，改为调大模型走寒暄/引导分支
         List<KnowledgeSearchMapper.ChunkHit> hits = knowledgeSearchMapper.searchTop5(question);
         if (hits.isEmpty()) {
-            List<SourceRef> sources = List.of();
-            saveMessage(conversation.getId(), "ASSISTANT", NO_CONTENT_ANSWER, toJson(sources), now);
+            LlmResult smallTalk = llmGateway.generate(SMALL_TALK_PROMPT, question);
+            String answer = smallTalk.success() ? smallTalk.content() : NO_CONTENT_ANSWER;
+            saveMessage(conversation.getId(), "ASSISTANT", answer, toJson(List.of()), now);
             touchConversation(conversation, now);
-            return new ChatAnswerData(conversation.getId(), NO_CONTENT_ANSWER, sources);
+            return new ChatAnswerData(conversation.getId(), answer, List.of());
         }
 
         // 3. 拼 prompt（知识片段 + 最近若干条上下文）调大模型
