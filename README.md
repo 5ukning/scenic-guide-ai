@@ -2,7 +2,7 @@
 
 基于知识库的智能问答客服系统，为游客提供讲解问答与个性化路线推荐，并为景区管理员提供知识库维护、FAQ 管理、会话记录与运营统计能力。
 
-项目采用 B/S 架构，前后端分离，使用免费开源大模型配合本地检索实现知识库问答，不依赖付费 API，无 GPU 环境也可运行。
+项目采用 B/S 架构，前后端分离，大模型支持本地 Ollama 与云端 API（OpenAI 兼容，如智谱 GLM、DeepSeek）双模式，配合本地检索实现知识库问答。
 
 ---
 
@@ -35,7 +35,7 @@
 | UI 组件库 | Element Plus 2 + ECharts 5 |
 | 数据库 | MySQL 8.0（使用 `ngram` 中文全文索引） |
 | 检索方案 | 本地关键词检索：MySQL `FULLTEXT` + `ngram` 分词 |
-| 大模型 | Ollama 0.4 + `qwen2.5:3b-instruct`，CPU 可运行，不使用付费 API |
+| 大模型 | 双模式：云端 API（智谱 GLM / DeepSeek 等 OpenAI 兼容端点）或本地 Ollama（`qwen2.5:3b-instruct`），`LLM_PROVIDER` 环境变量切换，见 4.3 |
 | ORM | MyBatis-Plus 3.5 |
 | 数据库迁移 | Flyway 10 |
 | 鉴权 | Spring Security 6 + JWT |
@@ -129,7 +129,7 @@ scenic-guide-ai/
 | 模式 | 取值 | 所需配置 | 特点 |
 | --- | --- | --- | --- |
 | 本地模型 | `local`（默认） | `LLM_OLLAMA_BASE_URL`、`LLM_OLLAMA_MODEL` | 免费、离线；需装 Ollama 并拉模型 |
-| 云端 API | `cloud` | `LLM_CLOUD_BASE_URL`、`LLM_CLOUD_API_KEY`、`LLM_CLOUD_MODEL` | OpenAI 兼容端点，可接 DeepSeek / 通义 / Kimi 等 |
+| 云端 API | `cloud` | `LLM_CLOUD_BASE_URL`、`LLM_CLOUD_API_KEY`、`LLM_CLOUD_MODEL` | OpenAI 兼容端点；已实测智谱 `glm-5.3-flash`、DeepSeek `deepseek-flash`，其他兼容服务同样可用 |
 
 调用超时 8 秒，超时或模型不可用时自动降级为兜底文案，链路不会中断。密钥只从环境变量读取，禁止写进代码或配置文件。
 
