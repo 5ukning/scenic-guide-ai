@@ -1,25 +1,66 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { getStatsOverview, type StatsOverviewData } from '@/api/stats'
 
 const router = useRouter()
 
 const periods = ['今日', '近 7 天', '近 30 天']
 const activePeriod = ref(0)
+const loading = ref(false)
+const overview = ref<StatsOverviewData | null>(null)
 
-// 展示数据；正式统计见 M4 运营统计接口
-const stats = [
-  { value: '1,284', label: '服务人次' },
-  { value: '3,672', label: '提问数' },
-  { value: '96%', label: '满意度' },
-]
+const stats = computed(() => {
+  const data = overview.value
+  if (!data) return [
+    { value: '-', label: '服务人次' },
+    { value: '-', label: '提问数' },
+    { value: '-', label: '满意度' },
+  ]
+  const questionCount = data.popularQuestions.reduce((sum, item) => sum + item.count, 0)
+  return [
+    { value: String(data.serviceCount), label: '服务人次' },
+    { value: String(questionCount), label: '提问数' },
+    {
+      value: data.satisfactionAvg == null ? '暂无' : `${data.satisfactionAvg}`,
+      label: '满意度',
+    },
+  ]
+})
 
-const hotQuestions = [
-  { label: '景区开放时间', count: 826, width: '90%' },
-  { label: '门票与预约', count: 634, width: '70%' },
-  { label: '索道运营', count: 451, width: '50%' },
-  { label: '停车场位置', count: 298, width: '34%' },
-]
+const hotQuestions = computed(() => {
+  const items = overview.value?.popularQuestions ?? []
+  const max = items.length ? Math.max(...items.map((item) => item.count)) : 1
+  return items.map((item) => ({
+    label: item.question,
+    count: item.count,
+    width: `${Math.max(8, Math.round((item.count / max) * 100))}%`,
+  }))
+})
+
+function rangeFrom(): string | undefined {
+  const now = new Date()
+  if (activePeriod.value === 0) {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    return start.toISOString()
+  }
+  const days = activePeriod.value === 1 ? 7 : 30
+  return new Date(now.getTime() - days * 24 * 3600 * 1000).toISOString()
+}
+
+async function loadOverview() {
+  loading.value = true
+  try {
+    overview.value = await getStatsOverview({ from: rangeFrom() })
+  } catch {
+    // 请求失败已由请求层统一提示
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadOverview)
+watch(activePeriod, loadOverview)
 </script>
 
 <template>
