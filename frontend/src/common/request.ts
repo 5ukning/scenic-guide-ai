@@ -107,9 +107,12 @@ export function clearToken(): void {
 
 let redirectingToLogin = false
 
-/** 返回 true 表示已发生跳转；已在登录页时不跳转，交由调用方正常提示。 */
+/** 登录流程页：这些页面上的 401（如账号密码错误）应原地 toast 提示，不触发全局跳转。 */
+const LOGIN_FLOW_PATHS: ReadonlySet<string> = new Set(['/login', '/account'])
+
+/** 返回 true 表示已发生跳转；处于登录流程页时不跳转，交由调用方正常提示。 */
 function redirectToLogin(): boolean {
-  if (window.location.pathname === LOGIN_PATH) return false
+  if (LOGIN_FLOW_PATHS.has(window.location.pathname)) return false
   if (redirectingToLogin) return true
   redirectingToLogin = true
   window.location.assign(LOGIN_PATH)
