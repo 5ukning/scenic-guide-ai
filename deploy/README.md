@@ -1,6 +1,27 @@
 # 云服务器部署与大模型模式切换
 
-## 一、首次部署
+## 〇、Docker Compose 部署（推荐，一键起全套）
+
+```bash
+# 1. 服务器装 Docker：curl -fsSL https://get.docker.com | sh
+#    并在域名控制台将域名 A 记录解析到服务器公网 IP
+
+# 2. 准备环境文件（含 MySQL、JWT、大模型云端 key）
+cp deploy/env.docker .env && vi .env    # 填数据库密码、JWT_SECRET、智谱/DeepSeek key
+chmod 600 .env
+
+# 3. 构建并启动（MySQL 初始化 + Flyway 自动建表导入数据，全自动）
+docker compose up -d --build
+
+# 4. 验证：4 个服务应全部 Up，mysql 显示 healthy
+docker compose ps
+docker compose logs -f backend    # 看到 "Started ...Application" 即成功
+```
+
+常用运维：改 `.env` 后用 `docker compose up -d` 重建生效（`restart` 不重新读环境变量）；
+`docker compose down -v` 删除容器和数据卷（数据卷含库数据，删除不可恢复）。
+
+## 一、jar 部署（不用 Docker 时）
 
 ```bash
 # 1. 服务器装好 JDK 17、MySQL 8，建库 scenic_guide（Flyway 首次启动自动建表）
