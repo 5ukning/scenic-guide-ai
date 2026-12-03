@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from '@/common'
+import { askChat, getChatWelcome, type SourceRef } from '@/api/chat'
 
 const router = useRouter()
 
 interface Msg {
   role: 'user' | 'ai'
   text: string
+  sources?: SourceRef[]
 }
 
 const messages = ref<Msg[]>([])
@@ -16,6 +18,8 @@ const deepMode = ref(false)
 const searchMode = ref(false)
 const drawerOpen = ref(false)
 const threadRef = ref<HTMLElement | null>(null)
+const conversationId = ref<number | null>(null)
+const sending = ref(false)
 
 // 历史会话为展示数据；正式历史列表见 M2 会话接口
 const sessions = [
@@ -26,6 +30,17 @@ const sessions = [
 
 // 空态示例问题：点击即发送，降低首次使用门槛
 const quickQuestions = ['景区几点开放？', '有什么推荐路线？', '门票怎么预约？']
+
+const welcomeText = ref('你好，让我带你逛景区吧')
+
+onMounted(async () => {
+  try {
+    const data = await getChatWelcome()
+    if (data.configValue) welcomeText.value = data.configValue
+  } catch {
+    // 欢迎语拉取失败保持默认文案
+  }
+})
 
 function scrollToBottom() {
   nextTick(() => {
@@ -38,21 +53,28 @@ function askQuestion(question: string) {
   sendMsg()
 }
 
-function sendMsg() {
+async function sendMsg() {
   const text = input.value.trim()
-  if (!text) return
+  if (!text || sending.value) return
   messages.value.push({ role: 'user', text })
   input.value = ''
-  // 展示回复：正式接入 GET /api/chat 后替换
-  messages.value.push({
-    role: 'ai',
-    text: '（示例）已收到你的问题，这里展示景区智能导览的回答位置，来源标注与多轮追问将在接入问答接口后呈现。',
-  })
+  sending.value = true
   scrollToBottom()
+  try {
+    const data = await askChat({ conversationId: conversationId.value, question: text })
+    conversationId.value = data.conversationId
+    messages.value.push({ role: 'ai', text: data.answer, sources: data.sources })
+  } catch {
+    messages.value.push({ role: 'ai', text: '网络异常，请稍后重试。' })
+  } finally {
+    sending.value = false
+    scrollToBottom()
+  }
 }
 
 function newChat() {
   messages.value = []
+  conversationId.value = null
   showToast('已新建对话', 'success')
 }
 
@@ -93,7 +115,7 @@ function toggleSearch() {
             <path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
           </svg>
         </div>
-        <p>你好，让我带你逛景区吧</p>
+        <p>{{ welcomeText }}</p>
         <div class="quick-questions">
           <button
             v-for="question in quickQuestions"
@@ -113,6 +135,17 @@ function toggleSearch() {
         :class="msg.role"
       >
         {{ msg.text }}
+        <div v-if="msg.sources && msg.sources.length" class="sources">
+          <button
+            v-for="(source, sIndex) in msg.sources"
+            :key="sIndex"
+            class="tag"
+            type="button"
+            @click="showToast(source.source)"
+          >
+            {{ sIndex + 1 }}. {{ source.source }}
+          </button>
+        </div>
       </div>
     </div>
 

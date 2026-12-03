@@ -56,7 +56,7 @@ public class ChatService {
     /** 欢迎语配置键，对应 system_config.config_key。 */
     private static final String WELCOME_CONFIG_KEY = "welcome_message";
 
-    /** FAQ 字符 bigram 相似度命中阈值。 */
+    /** FAQ 混合重叠系数命中阈值。 */
     private static final double FAQ_SIMILARITY_THRESHOLD = 0.3;
 
     private static final String SYSTEM_PROMPT = """
@@ -177,22 +177,49 @@ public class ChatService {
         return conversation;
     }
 
-    /** FAQ 匹配：字符 bigram Jaccard 相似度，取最高分且超过阈值的一条。 */
+    /**
+     * FAQ 匹配：unigram + bigram 混合重叠系数（交集 / 较短方规模），取最高分且超过阈值。
+     * 用户提问通常比 FAQ 原句长，纯 Jaccard 天然偏低，故按较短方归一化。
+     */
     private Faq matchFaq(String question) {
         List<Faq> faqs = faqMapper.selectList(
                 new LambdaQueryWrapper<Faq>().eq(Faq::getEnabled, 1));
-        Set<String> questionGrams = bigrams(question);
+        Set<String> questionUnigrams = unigrams(question);
+        Set<String> questionBigrams = bigrams(question);
         Faq best = null;
         double bestScore = 0;
         for (Faq faq : faqs) {
-            Set<String> grams = bigrams(faq.getQuestion());
-            double score = jaccard(questionGrams, grams);
+            Set<String> uni = unigrams(faq.getQuestion());
+            Set<String> bi = bigrams(faq.getQuestion());
+            int uniOverlap = overlap(questionUnigrams, uni);
+            int biOverlap = overlap(questionBigrams, bi);
+            double denominator = Math.min(questionUnigrams.size(), uni.size())
+                    + Math.min(questionBigrams.size(), bi.size());
+            if (denominator == 0) {
+                continue;
+            }
+            double score = (uniOverlap + biOverlap) / denominator;
             if (score > bestScore) {
                 bestScore = score;
                 best = faq;
             }
         }
         return bestScore >= FAQ_SIMILARITY_THRESHOLD ? best : null;
+    }
+
+    private Set<String> unigrams(String text) {
+        Set<String> grams = new HashSet<>();
+        String normalized = text.replaceAll("\\s+", "");
+        for (int i = 0; i < normalized.length(); i++) {
+            grams.add(normalized.substring(i, i + 1));
+        }
+        return grams;
+    }
+
+    private int overlap(Set<String> a, Set<String> b) {
+        Set<String> intersection = new HashSet<>(a);
+        intersection.retainAll(b);
+        return intersection.size();
     }
 
     private Set<String> bigrams(String text) {
@@ -205,17 +232,6 @@ public class ChatService {
             grams.add(normalized);
         }
         return grams;
-    }
-
-    private double jaccard(Set<String> a, Set<String> b) {
-        if (a.isEmpty() || b.isEmpty()) {
-            return 0;
-        }
-        Set<String> intersection = new HashSet<>(a);
-        intersection.retainAll(b);
-        Set<String> union = new HashSet<>(a);
-        union.addAll(b);
-        return (double) intersection.size() / union.size();
     }
 
     private List<Message> recentMessages(Long conversationId) {

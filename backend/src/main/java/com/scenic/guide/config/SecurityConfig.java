@@ -60,6 +60,8 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/route/**")
                         .hasAnyRole("ADMIN", "OPERATOR")
                 .requestMatchers("/api/admin/**", "/api/knowledge/**").hasAnyRole("ADMIN", "OPERATOR")
+                // 统计为后台运营数据，限管理端角色；评价接口走默认登录校验
+                .requestMatchers("/api/stats/**").hasAnyRole("ADMIN", "OPERATOR")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) ->

@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { FormDialog, showToast } from '@/common'
 import {
   createFaq,
   deleteFaq,
+  listDocuments,
   listFaqs,
   updateFaq,
+  uploadDocument,
+  type DocumentItem,
   type FaqItem,
   type FaqSaveRequest,
 } from '@/api/knowledge'
@@ -17,13 +20,52 @@ const router = useRouter()
 type KbTab = 'doc' | 'faq'
 const activeTab = ref<KbTab>('doc')
 
-// 文档列表为展示数据；正式文档管理见 M1 文档接口
-const docs = [
-  { ext: 'PDF', name: '景区游览须知.pdf', meta: '2.4 MB · 128 切片 · 已索引' },
-  { ext: 'MD', name: '景点讲解词.md', meta: '86 KB · 96 切片 · 已索引' },
-  { ext: 'TXT', name: '常见问题汇总.txt', meta: '12 KB · 56 条 FAQ · 已索引' },
-  { ext: 'PDF', name: '路线导览手册.pdf', meta: '5.1 MB · 68 切片 · 已索引' },
-]
+// 文档列表（对接 GET /api/knowledge/documents）
+const docs = ref<DocumentItem[]>([])
+const docLoading = ref(false)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const uploading = ref(false)
+
+const docChunkCount = computed(() => docs.value.reduce((sum, doc) => sum + (doc.chunkCount ?? 0), 0))
+
+async function loadDocuments() {
+  docLoading.value = true
+  try {
+    const page = await listDocuments({ current: 1, size: 100 })
+    docs.value = page.records
+  } catch {
+    // 请求失败已由请求层统一提示
+  } finally {
+    docLoading.value = false
+  }
+}
+
+function docMeta(doc: DocumentItem): string {
+  const statusText = doc.status === 'READY' ? '已索引' : doc.status === 'FAILED' ? '解析失败' : '待解析'
+  const category = doc.category ? `${doc.category} · ` : ''
+  return `${category}${doc.chunkCount} 切片 · ${statusText}`
+}
+
+function pickFile() {
+  fileInputRef.value?.click()
+}
+
+async function handleFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || uploading.value) return
+  uploading.value = true
+  try {
+    const result = await uploadDocument({ file })
+    showToast(`上传成功，生成 ${result.chunkCount} 个切片`, 'success')
+    await loadDocuments()
+  } catch {
+    // 请求失败已由请求层统一提示
+  } finally {
+    uploading.value = false
+  }
+}
 
 // FAQ 真实数据（对接 GET/POST/PUT/DELETE /api/knowledge/faqs）
 const faqs = ref<FaqItem[]>([])
@@ -47,6 +89,12 @@ function switchTab(tab: KbTab) {
   activeTab.value = tab
   if (tab === 'faq') loadFaqs()
 }
+
+onMounted(() => {
+  loadDocuments()
+  // FAQ 预加载：文档 tab 的统计卡片需要 FAQ 启用数
+  loadFaqs()
+})
 
 // 新增 / 编辑弹窗
 const dialogVisible = ref(false)
@@ -129,19 +177,37 @@ async function handleDelete(row: FaqItem) {
     <!-- 文档管理 -->
     <div v-if="activeTab === 'doc'" class="scroll">
       <div class="kb-stat">
-        <div><strong>12</strong><span>文档</span></div>
-        <div><strong>348</strong><span>切片</span></div>
-        <div><strong>{{ faqEnabledCount || 56 }}</strong><span>FAQ</span></div>
+        <div><strong>{{ docs.length }}</strong><span>文档</span></div>
+        <div><strong>{{ docChunkCount }}</strong><span>切片</span></div>
+        <div><strong>{{ faqEnabledCount }}</strong><span>FAQ</span></div>
       </div>
       <div class="kb-actions">
-        <button class="btn outline" type="button" @click="showToast('上传文档')">上传文档</button>
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept=".txt,.md,.pdf"
+          style="display: none"
+          @change="handleFileChange"
+        />
+        <button class="btn outline" type="button" :disabled="uploading" @click="pickFile">
+          {{ uploading ? '上传中…' : '上传文档' }}
+        </button>
       </div>
       <div class="route-section-title" style="margin-top: 0">文档列表</div>
-      <div v-for="doc in docs" :key="doc.name" class="kb-doc" @click="router.push('/admin/kb/edit')">
-        <div class="kb-icon">{{ doc.ext }}</div>
+      <div v-if="docLoading" class="empty" style="padding: 30px 0"><p style="font-size: 14px">加载中…</p></div>
+      <div v-else-if="docs.length === 0" class="empty" style="padding: 30px 0">
+        <p style="font-size: 14px; color: var(--muted)">暂无文档，点击上方「上传文档」添加</p>
+      </div>
+      <div
+        v-for="doc in docs"
+        :key="doc.id"
+        class="kb-doc"
+        @click="router.push(`/admin/kb/edit?id=${doc.id}`)"
+      >
+        <div class="kb-icon">{{ doc.fileType.toUpperCase() }}</div>
         <div class="kb-info">
-          <h4>{{ doc.name }}</h4>
-          <p>{{ doc.meta }}</p>
+          <h4>{{ doc.title }}</h4>
+          <p>{{ docMeta(doc) }}</p>
         </div>
         <span style="color: #a0a6ad">›</span>
       </div>

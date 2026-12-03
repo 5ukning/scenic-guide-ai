@@ -1,15 +1,24 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from '@/common'
-import { routeDetails } from './routeData'
+import { getRoute, type RouteDetail } from '@/api/route'
 
 const route = useRoute()
 const router = useRouter()
 
-const data = computed(() => {
-  const id = Number(route.params.id)
-  return routeDetails[id] ?? routeDetails[1]
+const data = ref<RouteDetail | null>(null)
+const loading = ref(true)
+
+onMounted(async () => {
+  try {
+    data.value = await getRoute(Number(route.params.id))
+  } catch {
+    showToast('路线不存在或已下线')
+    router.replace('/route')
+  } finally {
+    loading.value = false
+  }
 })
 </script>
 
@@ -22,7 +31,7 @@ const data = computed(() => {
       <span class="title">路线详情</span>
       <span class="placeholder"></span>
     </div>
-    <div class="scroll">
+    <div v-if="data" class="scroll">
       <div class="route-cover">
         <svg viewBox="0 0 64 64">
           <path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor" />
@@ -31,19 +40,25 @@ const data = computed(() => {
       </div>
       <h2 style="font-size: 22px; font-weight: 800">{{ data.name }}</h2>
       <div class="detail-meta">
-        <span>{{ data.duration }}</span>
-        <span>{{ data.distance }}</span>
-        <span>{{ data.count }}</span>
+        <span v-if="data.tags">{{ data.tags }}</span>
+        <span>{{ data.spots.length }} 个讲解点</span>
       </div>
+      <p v-if="data.description" class="route-hint">{{ data.description }}</p>
       <div class="route-section-title">讲解重点</div>
-      <div v-for="(spot, index) in data.spots" :key="spot.name" class="spot">
+      <div v-for="(spot, index) in data.spots" :key="spot.id ?? index" class="spot">
         <div class="spot-dot">{{ index + 1 }}</div>
         <div>
-          <h4>{{ spot.name }}</h4>
-          <p>{{ spot.desc }}</p>
+          <h4>{{ spot.spotName }}</h4>
+          <p>{{ spot.highlight }}</p>
         </div>
       </div>
     </div>
-    <button class="btn primary" type="button" @click="router.push('/chat'); showToast('已开始导览', 'success')">开始导览</button>
+    <button
+      class="btn primary"
+      type="button"
+      @click="router.push('/chat'); showToast('已开始导览', 'success')"
+    >
+      开始导览
+    </button>
   </section>
 </template>
