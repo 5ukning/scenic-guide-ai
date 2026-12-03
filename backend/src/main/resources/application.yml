@@ -31,7 +31,7 @@ management:
 llm:
   # 大模型接入模式：local（Ollama 本地）/ cloud（OpenAI 兼容云端 API）
   provider: ${LLM_PROVIDER:local}
-  timeout-seconds: 8
+  timeout-seconds: ${LLM_TIMEOUT_SECONDS:8}
   ollama:
     base-url: ${LLM_OLLAMA_BASE_URL:http://localhost:11434}
     model: ${LLM_OLLAMA_MODEL:qwen2.5:3b-instruct}
