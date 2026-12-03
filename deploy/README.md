@@ -44,7 +44,8 @@ After=network.target mysql.service
 [Service]
 WorkingDirectory=/opt/scenic
 EnvironmentFile=/opt/scenic/.env
-ExecStart=/usr/bin/java -jar /opt/scenic/backend/scenic-guide-backend-*.jar
+# 注意：systemd 不展开通配符，ExecStart 必须写确定的 jar 文件名
+ExecStart=/usr/bin/java -jar /opt/scenic/backend/scenic-guide-backend-0.1.0-SNAPSHOT.jar
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
