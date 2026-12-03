@@ -2,6 +2,7 @@ package com.scenic.guide.modules.knowledge.controller;
 
 import com.scenic.guide.common.PageResult;
 import com.scenic.guide.common.Result;
+import com.scenic.guide.modules.knowledge.dto.FaqImportResult;
 import com.scenic.guide.modules.knowledge.dto.FaqItem;
 import com.scenic.guide.modules.knowledge.dto.FaqSaveRequest;
 import com.scenic.guide.modules.knowledge.service.FaqService;
@@ -17,7 +18,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * FAQ 接口入口，对应 api.yaml 的 listFaqs / getFaq / createFaq / updateFaq / deleteFaq。
@@ -59,5 +62,10 @@ public class FaqController {
     public Result<Void> delete(@PathVariable Long id) {
         faqService.delete(id);
         return Result.ok();
+    }
+
+    @PostMapping("/import")
+    public Result<FaqImportResult> importFaqs(@RequestPart("file") MultipartFile file) {
+        return Result.ok(faqService.importFaqs(file));
     }
 }

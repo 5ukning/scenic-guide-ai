@@ -92,7 +92,7 @@ public class RouteService {
         route.setCreatedAt(now);
         route.setUpdatedAt(now);
         routeMapper.insert(route);
-        insertSpots(route.getId(), request.getSpots(), now);
+        insertSpots(route.getId(), request.getSpots());
         return toDetail(route);
     }
 
@@ -113,7 +113,7 @@ public class RouteService {
         if (request.getSpots() != null) {
             routeSpotMapper.delete(
                     new LambdaQueryWrapper<RouteSpot>().eq(RouteSpot::getRouteId, id));
-            insertSpots(id, request.getSpots(), LocalDateTime.now());
+            insertSpots(id, request.getSpots());
         }
         return toDetail(routeMapper.selectById(id));
     }
@@ -128,7 +128,7 @@ public class RouteService {
 
     // ---------- 内部逻辑 ----------
 
-    private void insertSpots(Long routeId, List<RouteSpotItem> spots, LocalDateTime now) {
+    private void insertSpots(Long routeId, List<RouteSpotItem> spots) {
         if (spots == null || spots.isEmpty()) {
             return;
         }
@@ -142,7 +142,6 @@ public class RouteService {
             spot.setSortOrder(item.getSortOrder() == null ? i : item.getSortOrder());
             spot.setHighlight(item.getHighlight());
             spot.setSourceRef(item.getSourceRef());
-            spot.setCreatedAt(now);
             routeSpotMapper.insert(spot);
         }
     }

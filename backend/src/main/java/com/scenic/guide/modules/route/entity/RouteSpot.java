@@ -4,10 +4,9 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
-import java.time.LocalDateTime;
-
 /**
  * 路线站点，对应 route_spot 表（M3）。
+ * 表结构无 created_at 列，实体不映射该字段。
  */
 @TableName("route_spot")
 public class RouteSpot {
@@ -25,8 +24,6 @@ public class RouteSpot {
 
     /** 关联知识来源，格式 kb_chunk:&lt;id&gt;。 */
     private String sourceRef;
-
-    private LocalDateTime createdAt;
 
     public Long getId() {
         return id;
@@ -74,13 +71,5 @@ public class RouteSpot {
 
     public void setSourceRef(String sourceRef) {
         this.sourceRef = sourceRef;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
     }
 }
