@@ -30,3 +30,8 @@ coverage/
 
 # 本地 AI 协作记忆（不随项目提交）
 .workbuddy/
+
+# 本地说明文件与 AI 协作约定（不纳入追踪）
+AGENTS.md
+overview.md
+branches-commit-table.md

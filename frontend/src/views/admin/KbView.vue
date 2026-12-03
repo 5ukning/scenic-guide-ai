@@ -6,6 +6,7 @@ import { FormDialog, showToast } from '@/common'
 import {
   createFaq,
   deleteFaq,
+  importFaqs,
   listDocuments,
   listFaqs,
   updateFaq,
@@ -88,6 +89,38 @@ async function loadFaqs() {
 function switchTab(tab: KbTab) {
   activeTab.value = tab
   if (tab === 'faq') loadFaqs()
+}
+
+// FAQ 批量导入：txt 每行「问题<TAB>答案」，与后端 /knowledge/faqs/import 一致
+const faqFileInputRef = ref<HTMLInputElement | null>(null)
+const importing = ref(false)
+
+function pickFaqFile() {
+  faqFileInputRef.value?.click()
+}
+
+async function handleFaqFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || importing.value) return
+  importing.value = true
+  try {
+    const result = await importFaqs(file)
+    showToast(`导入完成：成功 ${result.successCount} 条，失败 ${result.failCount} 条`, 'success')
+    if (result.errors.length) {
+      await ElMessageBox.alert(
+        result.errors.slice(0, 20).join('\n'),
+        `导入失败明细（共 ${result.errors.length} 条）`,
+        { confirmButtonText: '知道了' },
+      ).catch(() => undefined)
+    }
+    await loadFaqs()
+  } catch {
+    // 请求失败已由请求层统一提示
+  } finally {
+    importing.value = false
+  }
 }
 
 onMounted(() => {
@@ -198,18 +231,20 @@ async function handleDelete(row: FaqItem) {
       <div v-else-if="docs.length === 0" class="empty" style="padding: 30px 0">
         <p style="font-size: 14px; color: var(--muted)">暂无文档，点击上方「上传文档」添加</p>
       </div>
-      <div
-        v-for="doc in docs"
-        :key="doc.id"
-        class="kb-doc"
-        @click="router.push(`/admin/kb/edit?id=${doc.id}`)"
-      >
-        <div class="kb-icon">{{ doc.fileType.toUpperCase() }}</div>
-        <div class="kb-info">
-          <h4>{{ doc.title }}</h4>
-          <p>{{ docMeta(doc) }}</p>
+      <div class="kb-grid">
+        <div
+          v-for="doc in docs"
+          :key="doc.id"
+          class="kb-doc"
+          @click="router.push(`/admin/kb/edit?id=${doc.id}`)"
+        >
+          <div class="kb-icon">{{ doc.fileType.toUpperCase() }}</div>
+          <div class="kb-info">
+            <h4>{{ doc.title }}</h4>
+            <p>{{ docMeta(doc) }}</p>
+          </div>
+          <span style="color: #a0a6ad">›</span>
         </div>
-        <span style="color: #a0a6ad">›</span>
       </div>
     </div>
 
@@ -222,20 +257,31 @@ async function handleDelete(row: FaqItem) {
       </div>
       <div class="kb-actions">
         <button class="btn outline" type="button" @click="openCreate">新增 FAQ</button>
-        <button class="btn outline" type="button" @click="showToast('批量导入 FAQ')">批量导入</button>
+        <input
+          ref="faqFileInputRef"
+          type="file"
+          accept=".txt"
+          style="display: none"
+          @change="handleFaqFileChange"
+        />
+        <button class="btn outline" type="button" :disabled="importing" @click="pickFaqFile">
+          {{ importing ? '导入中…' : '批量导入' }}
+        </button>
       </div>
       <div class="route-section-title" style="margin-top: 0">FAQ 列表</div>
       <div v-if="faqLoading" class="empty" style="padding: 30px 0"><p style="font-size: 14px">加载中…</p></div>
       <div v-else-if="faqs.length === 0" class="empty" style="padding: 30px 0">
         <p style="font-size: 14px; color: var(--muted)">暂无 FAQ，点击上方「新增 FAQ」添加</p>
       </div>
-      <div v-for="faq in faqs" :key="faq.id" class="faq-item" @click="openEdit(faq)">
-        <h4>{{ faq.question }}</h4>
-        <p>{{ faq.answer }}</p>
-        <div class="faq-meta">
-          <span>{{ faq.enabled ? '启用' : '停用' }}</span>
-          <span @click.stop="openEdit(faq)">编辑</span>
-          <span style="cursor: pointer" @click.stop="handleDelete(faq)">删除</span>
+      <div class="kb-grid">
+        <div v-for="faq in faqs" :key="faq.id" class="faq-item" @click="openEdit(faq)">
+          <h4>{{ faq.question }}</h4>
+          <p>{{ faq.answer }}</p>
+          <div class="faq-meta">
+            <span>{{ faq.enabled ? '启用' : '停用' }}</span>
+            <span @click.stop="openEdit(faq)">编辑</span>
+            <span style="cursor: pointer" @click.stop="handleDelete(faq)">删除</span>
+          </div>
         </div>
       </div>
     </div>

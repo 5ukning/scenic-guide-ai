@@ -49,6 +49,14 @@ function logout() {
           <h4>运营统计</h4>
           <p>人次、热门问题与满意度</p>
         </div>
+        <div class="admin-card" @click="router.push('/settings')">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+          <h4>账号设置</h4>
+          <p>账号信息与修改密码</p>
+        </div>
       </div>
     </div>
   </section>

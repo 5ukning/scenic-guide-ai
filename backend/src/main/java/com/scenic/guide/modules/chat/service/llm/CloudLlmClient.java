@@ -12,8 +12,8 @@ import java.util.List;
  * 云端大模型实现：OpenAI 兼容 /chat/completions 协议，
  * 通过 base-url + model 可适配 DeepSeek / 通义 / Kimi 等主流云端 API。
  *
- * <p>约定：base-url 填写到 /v1 为止（如 https://api.deepseek.com/v1），
- * 实际请求地址为 {base-url}/chat/completions。
+ * <p>约定：base-url 填到版本路径为止（DeepSeek：https://api.deepseek.com，
+ * 智谱：https://open.bigmodel.cn/api/paas/v4），实际请求地址为 {base-url}/chat/completions。
  * api-key 只从环境变量 LLM_CLOUD_API_KEY 注入，禁止写入仓库。</p>
  */
 @Component

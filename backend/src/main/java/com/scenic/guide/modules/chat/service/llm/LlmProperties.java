@@ -92,11 +92,11 @@ public class LlmProperties {
     /** OpenAI 兼容云端 API 配置；凭据只从环境变量注入。 */
     public static class Cloud {
 
-        private String baseUrl = "${LLM_CLOUD_BASE_URL:https://api.deepseek.com}";
+        private String baseUrl = "https://api.deepseek.com";
 
-        private String apiKey = "${LLM_CLOUD_API_KEY:}";
+        private String apiKey = "";
 
-        private String model = "${LLM_CLOUD_MODEL:deepseek-chat}";
+        private String model = "deepseek-flash";
 
         public String getBaseUrl() {
             return baseUrl;

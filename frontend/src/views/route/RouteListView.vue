@@ -64,17 +64,19 @@ function toggleTag(tag: string) {
         </button>
       </div>
       <div class="route-section-title">为你推荐</div>
-      <div
-        v-for="item in routes"
-        :key="item.id"
-        class="route-card"
-        @click="router.push(`/route/${item.id}`)"
-      >
-        <h3>{{ item.name }}</h3>
-        <div class="meta">
-          <span v-if="item.tags">{{ item.tags }}</span>
+      <div class="route-grid">
+        <div
+          v-for="item in routes"
+          :key="item.id"
+          class="route-card"
+          @click="router.push(`/route/${item.id}`)"
+        >
+          <h3>{{ item.name }}</h3>
+          <div class="meta">
+            <span v-if="item.tags">{{ item.tags }}</span>
+          </div>
+          <p>{{ item.description }}</p>
         </div>
-        <p>{{ item.description }}</p>
       </div>
       <p v-if="!loading && routes.length === 0" class="route-hint">暂无符合条件的路线，换个标签试试。</p>
     </div>

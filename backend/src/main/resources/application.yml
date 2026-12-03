@@ -31,12 +31,12 @@ management:
 llm:
   # 大模型接入模式：local（Ollama 本地）/ cloud（OpenAI 兼容云端 API）
   provider: ${LLM_PROVIDER:local}
-  timeout-seconds: 8
+  timeout-seconds: ${LLM_TIMEOUT_SECONDS:8}
   ollama:
     base-url: ${LLM_OLLAMA_BASE_URL:http://localhost:11434}
     model: ${LLM_OLLAMA_MODEL:qwen2.5:3b-instruct}
   cloud:
-    # 云端 OpenAI 兼容端点，填到 /v1 为止；api-key 只从环境变量注入
-    base-url: ${LLM_CLOUD_BASE_URL:https://api.deepseek.com/v1}
+    # 云端 OpenAI 兼容端点，填到版本路径为止（DeepSeek 不带 /v1，智谱到 /v4）；api-key 只从环境变量注入
+    base-url: ${LLM_CLOUD_BASE_URL:https://api.deepseek.com}
     api-key: ${LLM_CLOUD_API_KEY:}
-    model: ${LLM_CLOUD_MODEL:deepseek-chat}
+    model: ${LLM_CLOUD_MODEL:deepseek-flash}

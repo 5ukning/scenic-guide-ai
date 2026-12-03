@@ -10,16 +10,16 @@
 
 | 角色 | 主要功能 |
 | --- | --- |
-| 游客 | 提问咨询、查看讲解内容、获取个性化路线推荐 |
-| 景区管理员 | 知识库维护、FAQ 管理、查看会话记录与运营统计 |
+| 游客 | 提问咨询、历史会话管理（切换 / 重命名 / 归档 / 删除）、满意度评价、查看讲解内容、获取个性化路线推荐、账号设置 |
+| 景区管理员 | 知识库维护、FAQ 管理、路线配置、欢迎页文案配置、查看会话记录与运营统计、账号设置 |
 
 | 模块 | 功能 |
 | --- | --- |
-| M1 知识库管理 | 上传 / 编辑 / 删除 txt、md、pdf 文档；自动切片建索引；FAQ 批量导入 |
-| M2 智能问答与多轮对话 | 基于知识库回答并标注来源；支持连续追问；无相关内容时不编造 |
-| M3 个性化路线推荐 | 按兴趣标签推荐路线与讲解重点；查看路线详情 |
-| M4 会话记录与运营统计 | 会话列表与消息详情；服务人次、热门问题、满意度统计；按时间筛选 |
-| M5 后台管理 | 管理员登录与权限控制；知识库文档权限管理；欢迎语与推荐路线配置 |
+| M1 知识库管理 | 上传 / 编辑 / 删除 txt、md、pdf 文档；自动切片建索引；FAQ 批量导入（失败行明细） |
+| M2 智能问答与多轮对话 | 基于知识库回答并标注来源；历史会话列表与归档管理；深度讲解 / 知识库检索模式；无相关内容时不编造 |
+| M3 个性化路线推荐 | 按兴趣标签推荐路线与讲解重点；查看路线详情；后台新增 / 编辑 / 删除路线与讲解点 |
+| M4 会话记录与运营统计 | 会话列表与消息详情；服务人次、热门问题、满意度统计；按时间筛选；游客侧满意度评价 |
+| M5 后台管理 | 管理员登录与权限控制；知识库文档权限管理；欢迎页三项文案配置；账号资料与修改密码 |
 
 ---
 
@@ -240,12 +240,13 @@ docker compose exec mysql mysql -uroot -p  # 进 MySQL 命令行（密码为 MYS
 
 若要让 Docker 部署接真实模型，二选一：
 
-1. **云端模式（最简单，无需容器网络配置）**：在 `docker-compose.yml` 的 `backend.environment` 下增加：
+1. **云端模式（最简单，无需容器网络配置）**：在 `docker-compose.yml` 的 `backend.environment` 下增加（以 DeepSeek V4.1 Flash 为例，智谱把后两行换成 `https://open.bigmodel.cn/api/paas/v4` + `glm-5.3-flash`）：
    ```yaml
    LLM_PROVIDER: cloud
-   LLM_CLOUD_BASE_URL: https://api.deepseek.com/v1
+   LLM_CLOUD_BASE_URL: https://api.deepseek.com
    LLM_CLOUD_API_KEY: ${LLM_CLOUD_API_KEY}
-   LLM_CLOUD_MODEL: deepseek-chat
+   LLM_CLOUD_MODEL: deepseek-flash
+   LLM_TIMEOUT_SECONDS: 20
    ```
    并在 `.env` 填 `LLM_CLOUD_API_KEY`，重启 `docker compose up -d --build`。
 
@@ -278,16 +279,21 @@ mysql -u root -p -e "SELECT VERSION();"
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scenic_guide DEFAULT CHARSET utf8mb4;"
 
 # 建表（12 张）
-mysql -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
 
 # 灌种子（62 条，含演示账号）
-mysql -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+
+# 增量迁移（会话归档字段、欢迎页配置项，需按文件名顺序执行）
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202001__conversation_archive.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202002__welcome_page_config.sql
 
 # 验证
 mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
 ```
 
-> 迁移脚本要按顺序执行：先建表再灌数据。若提示表已存在，说明库已初始化过，可跳过。
+> 迁移脚本要按顺序执行：先建表再灌数据，最后执行增量迁移。若提示表已存在，说明库已初始化过，可跳过对应脚本。
+> Windows 命令行客户端默认可能使用 GBK，导入含中文的脚本务必带 `--default-character-set=utf8mb4`，否则会报 `Incorrect string value` 或写入乱码。
 
 ### 6.3 第三步：启动后端
 
@@ -347,12 +353,15 @@ ollama serve            # 保持运行，默认监听 11434
 
 ```bash
 LLM_PROVIDER=cloud \
-LLM_CLOUD_BASE_URL=https://api.deepseek.com/v1 \
+LLM_CLOUD_BASE_URL=https://api.deepseek.com \
 LLM_CLOUD_API_KEY=<你的密钥> \
-LLM_CLOUD_MODEL=deepseek-chat \
+LLM_CLOUD_MODEL=deepseek-flash \
+LLM_TIMEOUT_SECONDS=20 \
 DB_PASSWORD=<你的MySQL密码> \
 mvn spring-boot:run
 ```
+
+> 模型对照：DeepSeek V4.1 Flash → `https://api.deepseek.com` + `deepseek-flash`；智谱 GLM-5.3-Flash → `https://open.bigmodel.cn/api/paas/v4` + `glm-5.3-flash`。两家均为 OpenAI 兼容协议，换三行即切换。
 
 > 密钥只走环境变量，绝不写进 `application.yml` 或提交到仓库。切换模式无需改代码，重启后端即可生效。
 
@@ -426,3 +435,16 @@ mvn spring-boot:run
 - 分页：入参 `current`/`size`（从 1 开始），返回 `PageResult`（`records`/`total`/`current`/`size`）。
 - 错误：业务异常抛 `BusinessException(ErrorCode, msg)`，由全局处理器统一转 `Result`。
 - 字段：一律以 `api.yaml` 为准，禁止另起别名；前端类型镜像契约 schema。
+
+### 8.4 响应式与桌面布局
+
+| 项 | 约定 |
+| --- | --- |
+| 断点 | 视口宽度 **960px**（不按 UA 嗅探，平板横屏 / 缩放 / 外接屏都正确）；以下为手机布局，以上为桌面布局 |
+| 手机端 | 单列全屏，导航入口在页面内（顶栏返回、历史抽屉、页面内 Tab），与阶段一一致 |
+| 桌面端 | 整屏应用外壳：左侧 `common/DesktopSidebar.vue` 常驻导航 + 右侧内容列限宽居中 |
+| 样式文件 | `styles/desktop.css` 除侧栏基线 `display:none` 外，全部规则包在 `@media (min-width: 960px)`，手机端零影响 |
+| 对话页 | 会话列表由桌面侧栏承担（手机端仍为抽屉）；侧栏用 `?c=<id>` 打开会话，`ChatView` 监听 query 加载，刷新可回原会话 |
+| 状态同步 | 会话新增/改名/归档/删除后，`stores/app.ts` 的 `conversationsTick` 通知侧栏刷新；`newChatTick` 触发「新建对话」 |
+| 引导页 | 登录、账号登录、欢迎页是全屏引导，不显示侧栏（`App.vue` 按路由名排除） |
+| 顶栏 | 桌面端隐藏各页「返回 / 退出」按钮（导航在侧栏），对话页补 `智能问答` 标题 |

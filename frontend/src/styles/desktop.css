@@ -1,0 +1,673 @@
+/*
+ * 桌面端布局层（≥960px）
+ *
+ * 设计原则：
+ * 1. 全部规则包裹在媒体查询内（除侧栏基线 display:none）—— 手机端一行输出都不变，零回归风险；
+ * 2. 断点依据「视口宽度」而非 UA 嗅探 —— 平板横屏、浏览器缩放、外接显示器都能正确落位；
+ * 3. 桌面端不再是「放大版手机」：去掉圆角外壳，改为整屏应用容器
+ *    （左侧常驻导航 + 右侧内容列），内容列限宽保证阅读行长，输入区浮动吸底；
+ * 4. 引入顺序：main.css 之后（见 src/main.ts），确保同断点规则以本文件为准。
+ */
+
+/* 侧栏组件默认不占位；≥960px 才显示 */
+.dnav {
+  display: none;
+}
+
+/* 顶栏标题只在桌面端出现（手机端由抽屉承担导航，顶栏保持极简） */
+.topbar-title {
+  display: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 960px) {
+  /* ========== 1. 外壳：从「悬浮手机壳」升级为整屏应用 ========== */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app {
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    outline: 0;
+    background: #fff;
+  }
+
+  /* 引导页（登录 / 欢迎）无侧栏，透明底让页面外圈氛围透出来 */
+  .app:not(.has-nav) {
+    background: transparent;
+  }
+
+  /* 有侧栏的页面：两列网格，各自内部滚动，整屏不产生页面级滚动条 */
+  .app.has-nav {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* ========== 2. 左侧导航栏 ========== */
+  .dnav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 100%;
+    min-height: 0;
+    padding: 16px 10px 10px;
+    border-right: 1px solid var(--line);
+    background: linear-gradient(180deg, #fbfdfc 0%, #f4f9f7 100%);
+  }
+
+  /* 品牌行 */
+  .dnav-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 8px 2px;
+  }
+
+  .dnav-logo {
+    width: 26px;
+    height: 26px;
+    color: var(--brand);
+    display: flex;
+  }
+
+  .dnav-logo svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .dnav-name {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+
+  .dnav-badge {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--brand-light);
+    color: var(--brand-dark);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  /* 主操作：新建对话 */
+  .dnav-new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 40px;
+    margin: 14px 4px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 11px;
+    background: #fff;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+      box-shadow var(--dur-1) var(--ease);
+  }
+
+  .dnav-new svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .dnav-new:hover {
+    border-color: #a9dbce;
+    color: var(--brand);
+    box-shadow: var(--shadow-1);
+  }
+
+  /* 功能导航 */
+  .dnav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dnav-label {
+    padding: 8px 10px 6px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .dnav-label.sub {
+    padding-top: 12px;
+  }
+
+  .dnav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 10px;
+    color: var(--text-2);
+    font-size: 14px;
+    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  }
+
+  .dnav-item svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+
+  .dnav-item:hover {
+    background: rgba(23, 146, 124, 0.06);
+    color: var(--brand-dark);
+  }
+
+  .dnav-item.active {
+    background: var(--brand-light);
+    color: var(--brand);
+    font-weight: 600;
+  }
+
+  /* 最近会话 */
+  .dnav-recent {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .dnav-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 6px;
+  }
+
+  .dnav-tools {
+    display: flex;
+    gap: 2px;
+  }
+
+  .dnav-refresh {
+    display: flex;
+    padding: 3px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .dnav-refresh svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .dnav-refresh:hover {
+    background: rgba(23, 146, 124, 0.08);
+    color: var(--brand);
+  }
+
+  .dnav-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    margin: 2px 4px 8px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--muted);
+  }
+
+  .dnav-search svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    flex: none;
+  }
+
+  .dnav-search input {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  .dnav-search input::placeholder {
+    color: #a8b3b1;
+  }
+
+  .dnav-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+
+  .dnav-empty {
+    padding: 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+
+  .dnav-session {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--text-2);
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  }
+
+  .dnav-session:hover {
+    background: rgba(23, 146, 124, 0.07);
+  }
+
+  .dnav-session.active {
+    background: var(--brand-light);
+    color: var(--brand);
+    font-weight: 600;
+  }
+
+  .dnav-session.archived {
+    opacity: 0.55;
+  }
+
+  .dnav-session-title {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .dnav-more {
+    border: 0;
+    background: transparent;
+    color: #a8b3b1;
+    font-size: 14px;
+    letter-spacing: 1px;
+    padding: 0 2px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--dur-1) var(--ease);
+  }
+
+  .dnav-session:hover .dnav-more,
+  .dnav-session.active .dnav-more,
+  .dnav-more:focus-visible {
+    opacity: 1;
+  }
+
+  .dnav-actions {
+    display: flex;
+    gap: 4px;
+    padding: 2px 6px 8px;
+  }
+
+  .dnav-actions button {
+    flex: 1;
+    height: 28px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text-2);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .dnav-actions button:hover {
+    border-color: var(--line-strong);
+    color: var(--brand);
+  }
+
+  .dnav-actions button.danger {
+    color: var(--danger);
+    border-color: var(--danger-line);
+  }
+
+  /* 账户区 */
+  .dnav-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .dnav-user {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    padding: 6px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background var(--dur-1) var(--ease);
+  }
+
+  .dnav-user:hover {
+    background: rgba(23, 146, 124, 0.07);
+  }
+
+  .dnav-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #d8e8e3;
+    color: var(--brand-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .dnav-avatar svg {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .dnav-user-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+    overflow: hidden;
+  }
+
+  .dnav-user-text strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .dnav-user-text small {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .dnav-logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .dnav-logout svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dnav-logout:hover {
+    background: rgba(217, 72, 72, 0.1);
+    color: var(--danger);
+  }
+
+  /* ========== 3. 内容列 ========== */
+  .page {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 40px 32px;
+  }
+
+  /* 对话页自行管理滚动与输入区，内容列铺满 */
+  .app.has-nav:has(.chat-thread) > .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* 顶栏改为带分隔线的页头 */
+  .app.has-nav:has(.chat-thread) .topbar {
+    height: 56px;
+    flex: 0 0 56px;
+    padding: 0 32px;
+    border-bottom: 1px solid var(--line);
+    background: #fff;
+  }
+
+  /* 侧栏已承担页面切换，移动端主 Tab 在桌面端冗余 */
+  .main-tabs {
+    display: none;
+  }
+
+  /* 对话列限宽并居中，长回答不至于铺满整屏 */
+  .chat-thread {
+    width: 100%;
+    max-width: 860px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 24px 32px 8px;
+  }
+
+  /* 输入卡两侧留出与气泡一致的安全边距（窄桌面时不会贴住侧栏） */
+  .composer {
+    width: calc(100% - 48px);
+    max-width: 860px;
+    margin: 0 auto 18px;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(9, 32, 29, 0.1);
+  }
+
+  /* 首屏引导：三个示例问题横向排列，不再堆成竖条 */
+  .chat-thread:not(.has-msg) .quick-questions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .chat-thread:not(.has-msg) .quick-question {
+    width: auto;
+    padding: 10px 16px;
+  }
+
+  .bubble {
+    max-width: 78%;
+  }
+
+  /* 侧栏常驻后，左上「历史对话」按钮与抽屉遮罩全部退场 */
+  .history-btn,
+  .app.has-nav > .mask,
+  .app.has-nav > .drawer {
+    display: none;
+  }
+
+  /* 桌面端导航交给侧栏，各页顶栏的「返回 / 退出」按钮冗余 */
+  .app.has-nav .topbar > .icon-btn:first-child {
+    display: none;
+  }
+
+  /* 移动端顶栏没有标题位，桌面端补上 */
+  .topbar-title {
+    display: block;
+  }
+
+  /* ========== 4. 单列页面：内容居中限宽 ========== */
+  .page.login-page {
+    max-width: 900px;
+  }
+
+  .page.welcome-page {
+    max-width: 520px;
+    justify-content: center;
+    padding-bottom: 150px;
+  }
+
+  .welcome-page .welcome-logo {
+    margin-top: 0;
+  }
+
+  .welcome-page .welcome-btn {
+    margin-top: 36px;
+  }
+
+  .welcome-page::before {
+    bottom: 0;
+    height: 150px;
+    background-size: 460px auto;
+    opacity: 0.85;
+  }
+
+  .login-page .login-bottom {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto auto;
+  }
+
+  .login-page .login-brand {
+    margin-top: auto;
+  }
+
+  .account-body {
+    width: 100%;
+    max-width: 420px;
+    margin: 24px auto 0;
+    justify-content: center;
+  }
+
+  .page.settings-page {
+    max-width: 620px;
+  }
+
+  .page.route-detail-page {
+    max-width: 780px;
+  }
+
+  .route-detail-page .route-cover {
+    height: auto;
+    aspect-ratio: 16 / 5;
+  }
+
+  .page.narrow-page {
+    max-width: 780px;
+  }
+
+  /* 主操作按钮不再通栏 */
+  .page .btn.primary {
+    max-width: 340px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .account-body .btn.primary,
+  .page.settings-page .btn.primary,
+  .page.welcome-page .btn.primary {
+    max-width: none;
+  }
+
+  .page.narrow-page > .btn {
+    max-width: 340px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .account-body .account-foot {
+    margin-top: 48px;
+  }
+
+  /* ========== 5. 列表：宽屏改双列，一屏信息量翻倍 ========== */
+  .route-grid,
+  .kb-grid,
+  .conv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+  }
+
+  /* ========== 6. 管理首页：5 张功能卡单行铺满，不留孤卡 ========== */
+  .admin-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  /* ========== 7. 统计卡片：按实际张数自适应铺满，不留空列 ========== */
+  .stat-cards {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+  }
+
+  /* ========== 8. 宽屏下的整行控件收窄，避免「长条按钮」 ========== */
+  .kb-tabs {
+    max-width: 440px;
+  }
+
+  .kb-actions .btn,
+  .scroll > .btn {
+    flex: none;
+    width: auto;
+    padding: 0 28px;
+  }
+}
+
+/* 超宽屏（≥1440px）：内容列再放宽一点，侧栏留白增加 */
+@media (min-width: 1440px) {
+  .app.has-nav {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .page {
+    max-width: 1040px;
+  }
+
+  .dnav {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}

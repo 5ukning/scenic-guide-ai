@@ -19,6 +19,9 @@ public class Conversation {
 
     private String title;
 
+    /** 是否归档：0 未归档 / 1 已归档（游客端历史对话分组用）。 */
+    private Integer archived;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
@@ -45,6 +48,14 @@ public class Conversation {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public Integer getArchived() {
+        return archived;
+    }
+
+    public void setArchived(Integer archived) {
+        this.archived = archived;
     }
 
     public LocalDateTime getCreatedAt() {
