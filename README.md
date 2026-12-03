@@ -240,12 +240,13 @@ docker compose exec mysql mysql -uroot -p  # 进 MySQL 命令行（密码为 MYS
 
 若要让 Docker 部署接真实模型，二选一：
 
-1. **云端模式（最简单，无需容器网络配置）**：在 `docker-compose.yml` 的 `backend.environment` 下增加：
+1. **云端模式（最简单，无需容器网络配置）**：在 `docker-compose.yml` 的 `backend.environment` 下增加（以 DeepSeek V4.1 Flash 为例，智谱把后两行换成 `https://open.bigmodel.cn/api/paas/v4` + `glm-5.3-flash`）：
    ```yaml
    LLM_PROVIDER: cloud
-   LLM_CLOUD_BASE_URL: https://api.deepseek.com/v1
+   LLM_CLOUD_BASE_URL: https://api.deepseek.com
    LLM_CLOUD_API_KEY: ${LLM_CLOUD_API_KEY}
-   LLM_CLOUD_MODEL: deepseek-chat
+   LLM_CLOUD_MODEL: deepseek-flash
+   LLM_TIMEOUT_SECONDS: 20
    ```
    并在 `.env` 填 `LLM_CLOUD_API_KEY`，重启 `docker compose up -d --build`。
 
@@ -352,12 +353,15 @@ ollama serve            # 保持运行，默认监听 11434
 
 ```bash
 LLM_PROVIDER=cloud \
-LLM_CLOUD_BASE_URL=https://api.deepseek.com/v1 \
+LLM_CLOUD_BASE_URL=https://api.deepseek.com \
 LLM_CLOUD_API_KEY=<你的密钥> \
-LLM_CLOUD_MODEL=deepseek-chat \
+LLM_CLOUD_MODEL=deepseek-flash \
+LLM_TIMEOUT_SECONDS=20 \
 DB_PASSWORD=<你的MySQL密码> \
 mvn spring-boot:run
 ```
+
+> 模型对照：DeepSeek V4.1 Flash → `https://api.deepseek.com` + `deepseek-flash`；智谱 GLM-5.3-Flash → `https://open.bigmodel.cn/api/paas/v4` + `glm-5.3-flash`。两家均为 OpenAI 兼容协议，换三行即切换。
 
 > 密钥只走环境变量，绝不写进 `application.yml` 或提交到仓库。切换模式无需改代码，重启后端即可生效。
 
