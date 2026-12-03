@@ -46,10 +46,20 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/visitor/login", "/api/admin/login").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/api/admin/**", "/api/knowledge/**").hasAnyRole("ADMIN", "OPERATOR")
+                .requestMatchers("/api/visitor/login", "/api/admin/login").permitAll()
+                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                // 问答欢迎语：契约未标鉴权，游客未登录也可获取
+                .requestMatchers("/api/chat/welcome").permitAll()
+                // 路线推荐/标签/详情为公开只读；增删改供 M5 后台调用，限管理端角色
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/route/**").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/route")
+                        .hasAnyRole("ADMIN", "OPERATOR")
+                .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/route/**")
+                        .hasAnyRole("ADMIN", "OPERATOR")
+                .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/route/**")
+                        .hasAnyRole("ADMIN", "OPERATOR")
+                .requestMatchers("/api/admin/**", "/api/knowledge/**").hasAnyRole("ADMIN", "OPERATOR")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) ->

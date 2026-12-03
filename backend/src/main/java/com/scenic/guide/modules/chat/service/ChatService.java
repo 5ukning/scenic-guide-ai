@@ -1,0 +1,302 @@
+package com.scenic.guide.modules.chat.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scenic.guide.common.BusinessException;
+import com.scenic.guide.common.ErrorCode;
+import com.scenic.guide.modules.chat.dto.ChatAnswerData;
+import com.scenic.guide.modules.chat.dto.ChatRequest;
+import com.scenic.guide.modules.chat.dto.MessageItem;
+import com.scenic.guide.modules.chat.dto.MessageListData;
+import com.scenic.guide.modules.chat.dto.SourceRef;
+import com.scenic.guide.modules.chat.dto.WelcomeData;
+import com.scenic.guide.modules.chat.entity.Conversation;
+import com.scenic.guide.modules.chat.entity.Message;
+import com.scenic.guide.modules.chat.entity.SystemConfig;
+import com.scenic.guide.modules.chat.mapper.ConversationMapper;
+import com.scenic.guide.modules.chat.mapper.KnowledgeSearchMapper;
+import com.scenic.guide.modules.chat.mapper.MessageMapper;
+import com.scenic.guide.modules.chat.mapper.SystemConfigMapper;
+import com.scenic.guide.modules.chat.service.llm.LlmGateway;
+import com.scenic.guide.modules.chat.service.llm.LlmResult;
+import com.scenic.guide.modules.knowledge.entity.Faq;
+import com.scenic.guide.modules.knowledge.mapper.FaqMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 问答业务逻辑（M2）：
+ * FAQ 命中直返 → 未命中走知识库检索（top5）拼 prompt 调大模型 → 带来源标注回答落库。
+ * 知识库无命中返回固定文案，禁止编造答案。
+ */
+@Service
+public class ChatService {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
+
+    /** 契约约定：无命中固定文案。 */
+    private static final String NO_CONTENT_ANSWER = "知识库中没有相关内容";
+
+    /** 契约约定：多轮上下文取最近 6 条消息。 */
+    private static final int CONTEXT_MESSAGE_COUNT = 6;
+
+    /** 欢迎语配置键，对应 system_config.config_key。 */
+    private static final String WELCOME_CONFIG_KEY = "welcome_message";
+
+    /** FAQ 字符 bigram 相似度命中阈值。 */
+    private static final double FAQ_SIMILARITY_THRESHOLD = 0.3;
+
+    private static final String SYSTEM_PROMPT = """
+            你是青岚山景区的智能导览客服。请严格遵守：
+            1. 只依据下方【知识片段】和【历史对话】回答游客问题，不要编造事实。
+            2. 回答简洁友好，控制在 200 字以内。
+            3. 若知识片段与问题无关，直接回答"知识库中没有相关内容"。
+            """;
+
+    private final ConversationMapper conversationMapper;
+    private final MessageMapper messageMapper;
+    private final SystemConfigMapper systemConfigMapper;
+    private final KnowledgeSearchMapper knowledgeSearchMapper;
+    private final FaqMapper faqMapper;
+    private final LlmGateway llmGateway;
+    private final ObjectMapper objectMapper;
+
+    public ChatService(ConversationMapper conversationMapper, MessageMapper messageMapper,
+                       SystemConfigMapper systemConfigMapper, KnowledgeSearchMapper knowledgeSearchMapper,
+                       FaqMapper faqMapper, LlmGateway llmGateway, ObjectMapper objectMapper) {
+        this.conversationMapper = conversationMapper;
+        this.messageMapper = messageMapper;
+        this.systemConfigMapper = systemConfigMapper;
+        this.knowledgeSearchMapper = knowledgeSearchMapper;
+        this.faqMapper = faqMapper;
+        this.llmGateway = llmGateway;
+        this.objectMapper = objectMapper;
+    }
+
+    /** 提问并获取带来源标注的回答，对应 api.yaml postChatMessage。 */
+    @Transactional
+    public ChatAnswerData ask(ChatRequest request) {
+        String question = request.getQuestion().strip();
+        Conversation conversation = resolveConversation(request.getConversationId(), question);
+
+        LocalDateTime now = LocalDateTime.now();
+        saveMessage(conversation.getId(), "VISITOR", question, null, now);
+
+        // 1. FAQ 命中：直接返回，不走大模型
+        Faq faqHit = matchFaq(question);
+        if (faqHit != null) {
+            List<SourceRef> sources = List.of(SourceRef.ofFaq(faqHit.getQuestion(), faqHit.getAnswer()));
+            saveMessage(conversation.getId(), "ASSISTANT", faqHit.getAnswer(), toJson(sources), now);
+            touchConversation(conversation, now);
+            return new ChatAnswerData(conversation.getId(), faqHit.getAnswer(), sources);
+        }
+
+        // 2. 知识库检索 top5
+        List<KnowledgeSearchMapper.ChunkHit> hits = knowledgeSearchMapper.searchTop5(question);
+        if (hits.isEmpty()) {
+            List<SourceRef> sources = List.of();
+            saveMessage(conversation.getId(), "ASSISTANT", NO_CONTENT_ANSWER, toJson(sources), now);
+            touchConversation(conversation, now);
+            return new ChatAnswerData(conversation.getId(), NO_CONTENT_ANSWER, sources);
+        }
+
+        // 3. 拼 prompt（知识片段 + 最近 6 条上下文）调大模型
+        String prompt = buildPrompt(question, hits, recentMessages(conversation.getId()));
+        LlmResult result = llmGateway.generate(SYSTEM_PROMPT, prompt);
+        List<SourceRef> sources = hits.stream()
+                .map(hit -> new SourceRef(hit.chunkId(), hit.documentTitle(), hit.source(), hit.content()))
+                .toList();
+        // 模型降级时回答为兜底文案，不带来源标注
+        List<SourceRef> answerSources = result.success() ? sources : List.of();
+        saveMessage(conversation.getId(), "ASSISTANT", result.content(), toJson(answerSources), now);
+        touchConversation(conversation, now);
+        return new ChatAnswerData(conversation.getId(), result.content(), answerSources);
+    }
+
+    /** 获取欢迎语，对应 api.yaml getChatWelcome；缺省兜底一句话。 */
+    public WelcomeData welcome() {
+        SystemConfig config = systemConfigMapper.selectById(WELCOME_CONFIG_KEY);
+        String value = config == null || !StringUtils.hasText(config.getConfigValue())
+                ? "您好，请问有什么可以帮您？"
+                : config.getConfigValue();
+        return new WelcomeData(value);
+    }
+
+    /** 游客查看自身会话消息（时间正序），查询他人会话返回 403。 */
+    public MessageListData listMessages(Long conversationId) {
+        Conversation conversation = conversationMapper.selectById(conversationId);
+        if (conversation == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "会话不存在");
+        }
+        String currentUser = currentUsername();
+        if (currentUser != null && !currentUser.equals(conversation.getVisitorRef())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看他人会话");
+        }
+        List<Message> messages = messageMapper.selectList(
+                new LambdaQueryWrapper<Message>()
+                        .eq(Message::getConversationId, conversationId)
+                        .orderByAsc(Message::getId));
+        List<MessageItem> records = messages.stream().map(this::toItem).toList();
+        return new MessageListData(conversationId, records);
+    }
+
+    // ---------- 内部逻辑 ----------
+
+    private Conversation resolveConversation(Long conversationId, String question) {
+        if (conversationId == null) {
+            LocalDateTime now = LocalDateTime.now();
+            Conversation conversation = new Conversation();
+            conversation.setVisitorRef(currentUsername());
+            conversation.setTitle(question.length() > 200 ? question.substring(0, 200) : question);
+            conversation.setCreatedAt(now);
+            conversation.setUpdatedAt(now);
+            conversationMapper.insert(conversation);
+            return conversation;
+        }
+        Conversation conversation = conversationMapper.selectById(conversationId);
+        if (conversation == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "会话不存在");
+        }
+        String currentUser = currentUsername();
+        if (currentUser != null && !currentUser.equals(conversation.getVisitorRef())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权使用他人会话");
+        }
+        return conversation;
+    }
+
+    /** FAQ 匹配：字符 bigram Jaccard 相似度，取最高分且超过阈值的一条。 */
+    private Faq matchFaq(String question) {
+        List<Faq> faqs = faqMapper.selectList(
+                new LambdaQueryWrapper<Faq>().eq(Faq::getEnabled, 1));
+        Set<String> questionGrams = bigrams(question);
+        Faq best = null;
+        double bestScore = 0;
+        for (Faq faq : faqs) {
+            Set<String> grams = bigrams(faq.getQuestion());
+            double score = jaccard(questionGrams, grams);
+            if (score > bestScore) {
+                bestScore = score;
+                best = faq;
+            }
+        }
+        return bestScore >= FAQ_SIMILARITY_THRESHOLD ? best : null;
+    }
+
+    private Set<String> bigrams(String text) {
+        Set<String> grams = new HashSet<>();
+        String normalized = text.replaceAll("\\s+", "");
+        for (int i = 0; i + 1 < normalized.length(); i++) {
+            grams.add(normalized.substring(i, i + 2));
+        }
+        if (normalized.length() == 1) {
+            grams.add(normalized);
+        }
+        return grams;
+    }
+
+    private double jaccard(Set<String> a, Set<String> b) {
+        if (a.isEmpty() || b.isEmpty()) {
+            return 0;
+        }
+        Set<String> intersection = new HashSet<>(a);
+        intersection.retainAll(b);
+        Set<String> union = new HashSet<>(a);
+        union.addAll(b);
+        return (double) intersection.size() / union.size();
+    }
+
+    private List<Message> recentMessages(Long conversationId) {
+        List<Message> all = messageMapper.selectList(
+                new LambdaQueryWrapper<Message>()
+                        .eq(Message::getConversationId, conversationId)
+                        .orderByDesc(Message::getId)
+                        .last("LIMIT " + CONTEXT_MESSAGE_COUNT));
+        List<Message> ordered = new ArrayList<>(all);
+        Collections.reverse(ordered);
+        return ordered;
+    }
+
+    private String buildPrompt(String question, List<KnowledgeSearchMapper.ChunkHit> hits, List<Message> context) {
+        StringBuilder sb = new StringBuilder("【知识片段】\n");
+        for (int i = 0; i < hits.size(); i++) {
+            KnowledgeSearchMapper.ChunkHit hit = hits.get(i);
+            sb.append(i + 1).append(". （").append(hit.source()).append("）")
+                    .append(hit.content()).append('\n');
+        }
+        if (!context.isEmpty()) {
+            sb.append("\n【历史对话】\n");
+            for (Message message : context) {
+                String role = "VISITOR".equals(message.getRole()) ? "游客" : "客服";
+                sb.append(role).append("：").append(message.getContent()).append('\n');
+            }
+        }
+        sb.append("\n【游客问题】\n").append(question);
+        return sb.toString();
+    }
+
+    private void saveMessage(Long conversationId, String role, String content, String sources, LocalDateTime now) {
+        Message message = new Message();
+        message.setConversationId(conversationId);
+        message.setRole(role);
+        message.setContent(content);
+        message.setSources(sources);
+        message.setCreatedAt(now);
+        messageMapper.insert(message);
+    }
+
+    private void touchConversation(Conversation conversation, LocalDateTime now) {
+        conversation.setUpdatedAt(now);
+        conversationMapper.updateById(conversation);
+    }
+
+    private String toJson(List<SourceRef> sources) {
+        try {
+            return objectMapper.writeValueAsString(sources);
+        } catch (Exception e) {
+            log.warn("序列化 sources 失败", e);
+            return "[]";
+        }
+    }
+
+    private List<SourceRef> parseSources(String json) {
+        if (!StringUtils.hasText(json)) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<SourceRef>>() {
+            });
+        } catch (Exception e) {
+            log.warn("解析 sources 失败: {}", json);
+            return null;
+        }
+    }
+
+    private String currentUsername() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication == null ? null : authentication.getName();
+    }
+
+    private MessageItem toItem(Message message) {
+        MessageItem item = new MessageItem();
+        item.setId(message.getId());
+        item.setConversationId(message.getConversationId());
+        item.setRole(message.getRole());
+        item.setContent(message.getContent());
+        item.setSources(parseSources(message.getSources()));
+        item.setCreatedAt(message.getCreatedAt());
+        return item;
+    }
+}

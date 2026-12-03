@@ -6,6 +6,11 @@ spring:
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      # 知识库文档上传契约：单文件不超过 10 MB
+      max-file-size: 10MB
+      max-request-size: 12MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -22,3 +27,16 @@ management:
   endpoint:
     health:
       show-details: never
+
+llm:
+  # 大模型接入模式：local（Ollama 本地）/ cloud（OpenAI 兼容云端 API）
+  provider: ${LLM_PROVIDER:local}
+  timeout-seconds: 8
+  ollama:
+    base-url: ${LLM_OLLAMA_BASE_URL:http://localhost:11434}
+    model: ${LLM_OLLAMA_MODEL:qwen2.5:3b-instruct}
+  cloud:
+    # 云端 OpenAI 兼容端点，填到 /v1 为止；api-key 只从环境变量注入
+    base-url: ${LLM_CLOUD_BASE_URL:https://api.deepseek.com/v1}
+    api-key: ${LLM_CLOUD_API_KEY:}
+    model: ${LLM_CLOUD_MODEL:deepseek-chat}
