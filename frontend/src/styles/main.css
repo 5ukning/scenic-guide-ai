@@ -2583,3 +2583,12 @@ input:-webkit-autofill:focus {
 .el-message {
   border-radius: 12px;
 }
+
+/* 演示声明：登录页与欢迎页底部一行小字 */
+.demo-note {
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+}

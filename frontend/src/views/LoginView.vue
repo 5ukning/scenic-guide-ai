@@ -50,6 +50,7 @@ function goAccount(role: 'visitor' | 'admin') {
           <a href="javascript:;" @click="showToast('认证服务条款')">认证服务条款</a>
         </span>
       </label>
+      <p class="demo-note">该网站仅用于演示</p>
     </div>
   </section>
 </template>
