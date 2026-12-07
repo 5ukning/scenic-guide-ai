@@ -47,6 +47,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '智能问答', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
+    path: '/start',
+    name: 'guide-start',
+    component: () => import('@/views/guide/EntrySelectView.vue'),
+    meta: { title: '选择入口', pageId: 'V-10', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
     path: '/route',
     name: 'route',
     component: () => import('@/views/route/RouteListView.vue'),
