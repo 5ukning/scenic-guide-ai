@@ -5,11 +5,14 @@ import {
   checkin,
   finishTrip,
   getGuidance,
+  type DecisionCard,
+  type DecisionOption,
   type GuidanceData,
   type ProgressData,
   type RouteNodeItem,
 } from '@/api/guide'
 import { showToast } from '@/common/toast'
+import DecisionCardOverlay from './components/DecisionCardOverlay.vue'
 import NodeCardOverlay from './components/NodeCardOverlay.vue'
 
 const route = useRoute()
@@ -24,6 +27,9 @@ const tiredOpen = ref(false)
 const finishOpen = ref(false)
 const finishing = ref(false)
 const checked = ref<ProgressData | null>(null)
+const decision = ref<DecisionCard | null>(null)
+/** 节点卡与决策卡不同时弹：先看节点卡，关掉再出决策卡，避免两层浮层叠在一起。 */
+const pendingDecision = ref<DecisionCard | null>(null)
 const submitting = ref(false)
 
 /** 里程与剩余按 60 秒刷新：后端进度只在打卡/校正时推进，秒级轮询没有新数据。 */
@@ -106,7 +112,9 @@ async function load(silent = false): Promise<void> {
 async function submitCheckin(node: RouteNodeItem): Promise<void> {
   submitting.value = true
   try {
-    checked.value = await checkin(tripId, { nodeCode: node.nodeCode, planId: data.value?.planId })
+    const result = await checkin(tripId, { nodeCode: node.nodeCode, planId: data.value?.planId })
+    checked.value = result
+    pendingDecision.value = result.decisionCard ?? null
     pickerOpen.value = false
     await load(true)
   } catch {
@@ -114,6 +122,33 @@ async function submitCheckin(node: RouteNodeItem): Promise<void> {
   } finally {
     submitting.value = false
   }
+}
+
+/** 关掉节点卡后，如果这次打卡弹出了决策卡，接着弹。 */
+function closeNodeCard(): void {
+  checked.value = null
+  if (pendingDecision.value) {
+    decision.value = pendingDecision.value
+    pendingDecision.value = null
+  }
+}
+
+function closeDecision(): void {
+  decision.value = null
+}
+
+/** 决策卡三选：继续与折返只改行进意图；换线要等变更功能（T-V2-14）接入。 */
+function chooseDecision(option: DecisionOption): void {
+  decision.value = null
+  if (option.action === 'CONTINUE') {
+    showToast('继续，按路线条往前走')
+    return
+  }
+  if (option.action === 'BACK') {
+    showToast('折返：沿原路回到入口，注意闭园时间')
+    return
+  }
+  showToast('换线需要变更功能，下一版接入；现在可以继续或折返')
 }
 
 function openPicker(): void {
@@ -314,8 +349,10 @@ onBeforeUnmount(() => {
       :poi-id="checked.currentPoiId"
       :next-node-name="nextNode?.name"
       :next-distance-m="nextNode ? Math.max(0, nextNode.distanceFromStartM - checked.walkedM) : undefined"
-      @close="checked = null"
+      @close="closeNodeCard"
     />
+
+    <DecisionCardOverlay v-if="decision" :card="decision" @choose="chooseDecision" @close="closeDecision" />
   </section>
 </template>
 

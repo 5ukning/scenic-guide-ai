@@ -242,6 +242,27 @@ export interface NodeCardData {
   actualSegmentMin?: number
 }
 
+/** api.yaml DecisionCard.options。 */
+export interface DecisionOption {
+  action: 'CONTINUE' | 'BACK' | 'CHANGE'
+  label: string
+  distanceM?: number
+  durationMin?: number
+  giveUp?: string | null
+  targetId?: number | null
+}
+
+/** api.yaml DecisionCard（F4）：只在枢纽弹出，单次游览最多 3 张。 */
+export interface DecisionCard {
+  poiId: number
+  nodeCode: string
+  title: string
+  reason: string
+  options: DecisionOption[]
+  latestRetreatAt: string
+  remainingBeforeWarnMin?: number
+}
+
 /** api.yaml ProgressData。 */
 export interface ProgressData {
   planId: number
@@ -255,6 +276,7 @@ export interface ProgressData {
   stepsSource: string
   updatedAt?: string
   nodeCard?: NodeCardData | null
+  decisionCard?: DecisionCard | null
 }
 
 /** 行进主屏数据（不传 planId 时取当前 ACTIVE 计划）。 */
@@ -267,6 +289,13 @@ export function getGuidance(tripId: number, planId?: number) {
 /** 节点打卡，返回节点卡数据。 */
 export function checkin(tripId: number, body: { poiId?: number; nodeCode?: string; planId?: number }) {
   return request.post<ProgressData>(`/trip/${tripId}/progress/checkin`, body)
+}
+
+/** 查询某个节点的决策卡（不消耗次数；不传 poiId 恒为 null）。 */
+export function getDecisionCard(tripId: number, poiId: number, planId?: number) {
+  return request.get<DecisionCard | null>(`/trip/${tripId}/decision`, {
+    params: planId ? { poiId, planId } : { poiId },
+  })
 }
 
 /** 手动校正里程与步数（仅允许前进）。 */
