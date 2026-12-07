@@ -15,6 +15,7 @@ import {
 } from '@/api/guide'
 import { showToast } from '@/common/toast'
 import DecisionCardOverlay from './components/DecisionCardOverlay.vue'
+import HelpPanel from './components/HelpPanel.vue'
 import NodeCardOverlay from './components/NodeCardOverlay.vue'
 
 const route = useRoute()
@@ -28,6 +29,7 @@ const trip = ref<TripDetail | null>(null)
 const loading = ref(false)
 const pickerOpen = ref(false)
 const tiredOpen = ref(false)
+const helpOpen = ref(false)
 const finishOpen = ref(false)
 const finishing = ref(false)
 const checked = ref<ProgressData | null>(null)
@@ -319,6 +321,7 @@ onBeforeUnmount(() => {
       <div class="secondary">
         <button class="btn ghost" type="button" @click="askOneQuestion">问一句</button>
         <button class="btn ghost" type="button" @click="tryChange">改路线</button>
+        <button class="btn ghost help" type="button" @click="helpOpen = true">求助</button>
       </div>
       <button class="finish-link" type="button" @click="finishOpen = true">结束行程并结算</button>
     </footer>
@@ -392,6 +395,13 @@ onBeforeUnmount(() => {
     />
 
     <DecisionCardOverlay v-if="decision" :card="decision" @choose="chooseDecision" @close="closeDecision" />
+
+    <HelpPanel
+      v-if="helpOpen"
+      :trip-id="tripId"
+      :plan-id="data?.planId"
+      @close="helpOpen = false"
+    />
   </section>
 </template>
 
@@ -603,6 +613,12 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 10px;
   margin-top: 10px;
+}
+
+/* 求助要在任何状态下都能点到，给一点颜色但要低于主按钮 */
+.btn.ghost.help {
+  color: var(--brand-dark);
+  border-color: var(--brand-ring);
 }
 
 .finish-link {

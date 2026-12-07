@@ -467,3 +467,29 @@ export interface WishlistItem {
   sourceTripId?: number
   createdAt?: string
 }
+
+/** api.yaml HelpData.nearestExit：按当前节点在图上的最短路径算出，不是 GPS。 */
+export interface HelpExit {
+  poiId: number
+  nodeCode: string
+  name: string
+  distanceM: number
+  durationMin: number
+  direction: string
+}
+
+/** api.yaml HelpData。 */
+export interface HelpData {
+  hotline: string
+  police: string
+  nearestExit?: HelpExit | null
+  note?: string
+}
+
+/** 求助信息：只给电话与最近下撤点；不传 tripId 时只有电话。 */
+export function getHelp(tripId?: number, planId?: number) {
+  const params: Record<string, number> = {}
+  if (tripId) params.tripId = tripId
+  if (planId) params.planId = planId
+  return request.get<HelpData>('/help', { params })
+}
