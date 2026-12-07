@@ -237,8 +237,12 @@ public class DecisionService {
      * 弹卡原因：时间不够优先，其次体力（已走过六成里程），否则只说明这是分岔点。
      */
     private String reasonOf(Trip trip, Plan plan, Progress progress, int warnLeft) {
+        if (warnLeft < 0) {
+            // 已经过点了就别再安慰：这时候要的是就近下撤 + 找工作人员，而不是继续算里程
+            return "时间已过：按闭园时间算，现在原路折返也赶不上 19:00，请就近走主路下撤并联系工作人员。";
+        }
         if (warnLeft < WARN_MINUTES) {
-            return "时间不够：现在折返还赶得上闭园前下山，再往上走就只能在山上摸黑。";
+            return String.format("时间不够：最晚折返只剩 %d 分钟余量，再往上走就只能在山上摸黑。", warnLeft);
         }
         int walked = progress.getWalkedM() == null ? 0 : progress.getWalkedM();
         int total = plan.getTotalDistanceM() == null ? 0 : plan.getTotalDistanceM();
