@@ -1,6 +1,7 @@
 package com.scenic.guide.modules.guide.service;
 
 import com.scenic.guide.common.BusinessException;
+import com.scenic.guide.modules.guide.dto.PlanChangePreview;
 import com.scenic.guide.modules.guide.dto.PlanChangeRequest;
 import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
 import com.scenic.guide.modules.guide.dto.PlanDetail;
@@ -25,6 +26,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -321,5 +323,109 @@ class PlanServiceTest {
         PlanDetail detail = planService.create(trip(1L), request);
 
         assertEquals(5L, detail.getTargetId());
+    }
+
+    @Test
+    void previewChangeComputesDiffWithoutPersisting() {
+        // 原计划：入口 → 好汉坡 → 大梧桐顶，已走到好汉坡
+        Plan old = new Plan();
+        old.setId(50L);
+        old.setTripId(9L);
+        old.setStatus("ACTIVE");
+        old.setTargetPoiId(5L);
+        old.setTotalDistanceM(5780);
+        old.setTotalAscentM(604);
+        old.setTotalDurationMin(133);
+        when(planMapper.selectById(50L)).thenReturn(old);
+
+        PlanLeg walked = leg(50L, 1, 1L, 2L, 2700, 130, 60);
+        PlanLeg remain = leg(50L, 2, 2L, 5L, 3080, 474, 73);
+        insertedLegs.addAll(List.of(walked, remain));
+
+        Progress progress = new Progress();
+        progress.setTripId(9L);
+        progress.setPlanId(50L);
+        progress.setCurrentPoiId(2L);
+        progress.setWalkedM(2700);
+        when(progressMapper.selectOne(any())).thenReturn(progress);
+
+        when(poiMapper.selectById(3L)).thenReturn(poi(3L, "P4", "小梧桐", "山峰"));
+        // 从当前节点（好汉坡）改到小梧桐：2 → 3 → 6
+        GraphService.Path altPath = new GraphService.Path(List.of(
+                new GraphService.Arc(21L, 2L, 3L, 1200, 120, 30, "STEP", 3),
+                new GraphService.Arc(22L, 3L, 6L, 800, 80, 25, "PAVED", 2)), 2000, 200, 55);
+        when(graphService.shortestPath(eq(2L), eq(3L))).thenReturn(Optional.of(altPath));
+        when(graphService.pois()).thenReturn(Map.of());
+
+        PlanChangeRequest request = new PlanChangeRequest();
+        request.setTargetId(3L);
+        request.setReason("BODY");
+
+        int plansBefore = insertedPlans.size();
+        int legsBefore = insertedLegs.size();
+
+        PlanChangePreview preview = planService.previewChange(trip(1L), 50L, request);
+
+        // 一行都不落库：预览不许产生新计划、新分段、新进度
+        assertEquals(plansBefore, insertedPlans.size());
+        assertEquals(legsBefore, insertedLegs.size());
+        assertEquals(0, insertedProgress.size());
+
+        // 预览态没有 ID，前端据此判断「还没生效」
+        assertNull(preview.getPlan().getPlanId());
+        assertNull(preview.getDiff().getToPlanId());
+        assertEquals(50L, preview.getDiff().getFromPlanId());
+
+        // 已走的 1 段保留 + 新路 2 段
+        assertEquals(3, preview.getPlan().getLegs().size());
+        // 已走段不清零：2700 + 2000
+        assertEquals(4700, preview.getPlan().getTotalDistanceM());
+        // 原路 5780 → 新路 4700
+        assertEquals(-1080, preview.getDiff().getDistanceDeltaM());
+        // 原目标的最后一段被放弃
+        assertTrue(preview.getDiff().getDroppedNodes().stream()
+                .anyMatch(node -> Long.valueOf(5L).equals(node.getPoiId())));
+    }
+
+    @Test
+    void previewChangeRejectsUnreachableTarget() {
+        Plan old = new Plan();
+        old.setId(50L);
+        old.setTripId(9L);
+        old.setStatus("ACTIVE");
+        old.setTargetPoiId(5L);
+        when(planMapper.selectById(50L)).thenReturn(old);
+
+        Progress progress = new Progress();
+        progress.setTripId(9L);
+        progress.setPlanId(50L);
+        progress.setCurrentPoiId(2L);
+        when(progressMapper.selectOne(any())).thenReturn(progress);
+
+        when(poiMapper.selectById(4L)).thenReturn(poi(4L, "P9", "封路点", "岔口"));
+        when(graphService.shortestPath(eq(2L), eq(4L))).thenReturn(Optional.empty());
+
+        PlanChangeRequest request = new PlanChangeRequest();
+        request.setTargetId(4L);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> planService.previewChange(trip(1L), 50L, request));
+
+        assertTrue(ex.getMessage().contains("不可通行"));
+        assertTrue(insertedPlans.isEmpty());
+    }
+
+    private PlanLeg leg(Long planId, int seq, Long fromId, Long toId, int distance, int ascent, int duration) {
+        PlanLeg leg = new PlanLeg();
+        leg.setPlanId(planId);
+        leg.setSeq(seq);
+        leg.setFromPoiId(fromId);
+        leg.setToPoiId(toId);
+        leg.setEdgeId(10L + seq);
+        leg.setDistanceM(distance);
+        leg.setAscentM(ascent);
+        leg.setDurationMin(duration);
+        leg.setArriveAt(LocalDateTime.of(2026, 12, 7, 9, 0).plusMinutes(duration));
+        return leg;
     }
 }

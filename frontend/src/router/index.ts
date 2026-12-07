@@ -65,6 +65,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '行进引导', pageId: 'V-12', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
+    path: '/guide/:tripId(\\d+)/change',
+    name: 'guide-change',
+    component: () => import('@/views/guide/ChangeConfirmView.vue'),
+    meta: { title: '变更确认', pageId: 'V-15', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
     path: '/guide/:tripId(\\d+)/summary',
     name: 'guide-summary',
     component: () => import('@/views/guide/SummaryView.vue'),

@@ -5,11 +5,13 @@ import {
   checkin,
   finishTrip,
   getGuidance,
+  getTripDetail,
   type DecisionCard,
   type DecisionOption,
   type GuidanceData,
   type ProgressData,
   type RouteNodeItem,
+  type TripDetail,
 } from '@/api/guide'
 import { showToast } from '@/common/toast'
 import DecisionCardOverlay from './components/DecisionCardOverlay.vue'
@@ -21,6 +23,8 @@ const router = useRouter()
 const tripId = Number(route.params.tripId)
 
 const data = ref<GuidanceData | null>(null)
+/** 版本链只用来判断「原计划是否还留着」，不参与引导计算。 */
+const trip = ref<TripDetail | null>(null)
 const loading = ref(false)
 const pickerOpen = ref(false)
 const tiredOpen = ref(false)
@@ -72,6 +76,9 @@ const etaOverClosing = computed(() => {
 const checkinAction = computed(() => data.value?.actions.find((item) => item.action === 'CHECKIN') ?? null)
 const changeAction = computed(() => data.value?.actions.find((item) => item.action === 'CHANGE') ?? null)
 
+/** 改过线才有「原计划已保留」这条常驻提示。 */
+const hasPreserved = computed(() => (trip.value?.plans.length ?? 0) > 1)
+
 /** 主文案只给相对量：剩多少公里、约多少分钟，不用百分比。 */
 const headline = computed(() => {
   if (!bar.value) return '正在读取进度…'
@@ -101,7 +108,13 @@ function fmtTime(value?: string | null): string {
 async function load(silent = false): Promise<void> {
   if (!silent) loading.value = true
   try {
-    data.value = await getGuidance(tripId, undefined)
+    // 版本链只取一次：之后每次轮询只刷引导数据
+    const [guidance, detail] = await Promise.all([
+      getGuidance(tripId, undefined),
+      trip.value ? Promise.resolve(trip.value) : getTripDetail(tripId),
+    ])
+    data.value = guidance
+    trip.value = detail
   } catch {
     // 请求层已统一提示
   } finally {
@@ -137,7 +150,7 @@ function closeDecision(): void {
   decision.value = null
 }
 
-/** 决策卡三选：继续与折返只改行进意图；换线要等变更功能（T-V2-14）接入。 */
+/** 决策卡三选：继续与折返只改行进意图；换线进变更确认页（V-15），确认后才落库。 */
 function chooseDecision(option: DecisionOption): void {
   decision.value = null
   if (option.action === 'CONTINUE') {
@@ -148,7 +161,7 @@ function chooseDecision(option: DecisionOption): void {
     showToast('折返：沿原路回到入口，注意闭园时间')
     return
   }
-  showToast('换线需要变更功能，下一版接入；现在可以继续或折返')
+  openChange({ targetId: option.targetId ?? undefined, reason: 'BODY' })
 }
 
 function openPicker(): void {
@@ -179,8 +192,28 @@ async function confirmFinish(): Promise<void> {
   }
 }
 
+/** 进变更确认页：不在这里改数据，一切等用户点了「确认变更」才落库。 */
+function openChange(params: { targetId?: number; reason?: string } = {}): void {
+  const query: Record<string, string> = {}
+  if (data.value?.planId) query.planId = String(data.value.planId)
+  if (params.targetId) query.targetId = String(params.targetId)
+  if (params.reason) query.reason = params.reason
+  void router.push({ name: 'guide-change', params: { tripId }, query })
+}
+
 function tryChange(): void {
-  showToast(changeAction.value?.reason || '路线变更开发中')
+  if (changeAction.value && !changeAction.value.enabled) {
+    showToast(changeAction.value.reason || '现在还不能改路线')
+    return
+  }
+  void openChange()
+}
+
+/** 「原计划已保留 · 查看对比」：进对比模式，可一键切回。 */
+function openCompare(): void {
+  const query: Record<string, string> = { compare: '1' }
+  if (data.value?.planId) query.planId = String(data.value.planId)
+  void router.push({ name: 'guide-change', params: { tripId }, query })
 }
 
 /** 长按数据条 700ms 出「我走不动了」。 */
@@ -247,6 +280,12 @@ onBeforeUnmount(() => {
       </p>
       <p v-else-if="bar" class="retreat-tip">长按此条可呼出「我走不动了」</p>
     </header>
+
+    <!-- 顶部常驻：原计划已保留（改过线才出现） -->
+    <div v-if="hasPreserved" class="keep-bar">
+      <span class="keep-text">原计划已保留</span>
+      <button class="keep-link" type="button" @click="openCompare">查看对比</button>
+    </div>
 
     <!-- 竖向路线条 -->
     <div class="scroll route-scroll">
@@ -414,6 +453,31 @@ onBeforeUnmount(() => {
   background: #fdf0ee;
   color: var(--danger);
   font-size: 12px;
+}
+
+.keep-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #f7fbfa;
+}
+
+.keep-text {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.keep-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--brand-dark);
+  font-size: 11.5px;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .route-scroll {
