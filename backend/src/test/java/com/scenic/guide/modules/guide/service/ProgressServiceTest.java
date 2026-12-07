@@ -12,6 +12,7 @@ import com.scenic.guide.modules.guide.entity.PlanLeg;
 import com.scenic.guide.modules.guide.entity.Poi;
 import com.scenic.guide.modules.guide.entity.Progress;
 import com.scenic.guide.modules.guide.entity.Trip;
+import com.scenic.guide.modules.guide.mapper.CheckinLogMapper;
 import com.scenic.guide.modules.guide.mapper.EdgeMapper;
 import com.scenic.guide.modules.guide.mapper.PlanLegMapper;
 import com.scenic.guide.modules.guide.mapper.PlanMapper;
@@ -54,6 +55,7 @@ class ProgressServiceTest {
     private PlanMapper planMapper;
     private PlanLegMapper planLegMapper;
     private EdgeMapper edgeMapper;
+    private CheckinLogMapper checkinLogMapper;
     private PoiMapper poiMapper;
     private TripService tripService;
     private GraphService graphService;
@@ -71,11 +73,12 @@ class ProgressServiceTest {
         planMapper = mock(PlanMapper.class);
         planLegMapper = mock(PlanLegMapper.class);
         edgeMapper = mock(EdgeMapper.class);
+        checkinLogMapper = mock(CheckinLogMapper.class);
         poiMapper = mock(PoiMapper.class);
         tripService = mock(TripService.class);
         graphService = mock(GraphService.class);
-        progressService = new ProgressService(progressMapper, planMapper, planLegMapper, edgeMapper, poiMapper,
-                tripService, graphService);
+        progressService = new ProgressService(progressMapper, planMapper, planLegMapper, edgeMapper,
+                checkinLogMapper, poiMapper, tripService, graphService);
 
         LocalDateTime start = LocalDateTime.now().minusHours(1);
         trip = new Trip();
