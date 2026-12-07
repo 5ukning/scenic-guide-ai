@@ -15,6 +15,7 @@ import {
   type RouteNodeItem,
   type TripDetail,
 } from '@/api/guide'
+import { stepsCaption, stepsText } from '@/common/display'
 import { readSnapshot, saveSnapshot, SNAPSHOT_KEYS } from '@/common/offline'
 import { useTripStore } from '@/stores/trip'
 import { showToast } from '@/common/toast'
@@ -396,8 +397,8 @@ onBeforeUnmount(() => {
         <span class="stat"><b>{{ bar ? fmtKm(bar.walkedM) : '—' }}</b><i>已走</i></span>
         <span class="stat"><b>{{ bar ? fmtElapsed(bar.elapsedS) : '—' }}</b><i>用时</i></span>
         <span class="stat">
-          <b>{{ bar ? `约 ${bar.steps}` : '—' }}</b>
-          <i>{{ bar?.approx ? '步数（估算）' : '步数' }}</i>
+          <b>{{ stepsText(bar?.steps) }}</b>
+          <i>{{ stepsCaption(bar?.stepsSource) }}</i>
         </span>
         <span class="stat"><b>{{ bar?.currentElevM ? `${Math.round(bar.currentElevM)} m` : '—' }}</b><i>海拔</i></span>
         <span class="stat"><b>{{ bar ? `${bar.totalAscentM} m` : '—' }}</b><i>爬升</i></span>

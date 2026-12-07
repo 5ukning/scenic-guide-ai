@@ -22,6 +22,7 @@ import {
   type PlanOption,
   type TripDetail,
 } from '@/api/guide'
+import { deltaTone, diffHasChange, fmtDeltaMeters, fmtDeltaMinutes } from '@/common/diff'
 import { showToast } from '@/common/toast'
 import DualRouteBar from './components/DualRouteBar.vue'
 
@@ -60,38 +61,11 @@ const reason = computed(() => {
 
 const oldEndName = computed(() => oldPlan.value?.legs.at(-1)?.toPoi ?? '入口')
 
-/** 三项数值全为 0 且没放弃节点、出口也没变，就算「没变化」。 */
-const hasChange = computed(() => {
-  const d = diff.value
-  if (!d) return false
-  return (
-    d.distanceDeltaM !== 0 ||
-    d.durationDeltaMin !== 0 ||
-    d.ascentDeltaM !== 0 ||
-    d.droppedNodes.length > 0 ||
-    d.exitChanged
-  )
-})
+/** 三项数值全为 0 且没放弃节点、出口也没变，就算「没变化」（口径见 common/diff.ts）。 */
+const hasChange = computed(() => diffHasChange(diff.value))
 
 /** 改过 3 次以上先劝歇一会儿：反复改线本身也消耗体力。 */
 const tooManyChanges = computed(() => (trip.value?.changeCount ?? 0) >= 3)
-
-function fmtDeltaMeters(value: number): string {
-  if (value === 0) return '不变'
-  const abs = Math.abs(value)
-  const text = abs >= 1000 ? `${(abs / 1000).toFixed(1)} km` : `${abs} m`
-  return `${value > 0 ? '+' : '-'}${text}`
-}
-
-function fmtDeltaMinutes(value: number): string {
-  return value === 0 ? '不变' : `${value > 0 ? '+' : '-'}${Math.abs(value)} 分钟`
-}
-
-/** 变短、变少是好事（品牌绿），变长、变多是提醒（暖金）。 */
-function tone(value: number): string {
-  if (value === 0) return 'flat'
-  return value < 0 ? 'good' : 'warn'
-}
 
 async function preview(targetId: number): Promise<void> {
   if (!baseId.value) return
@@ -250,15 +224,15 @@ onMounted(load)
         <section v-if="diff" class="diff-block">
           <h2>变化摘要</h2>
           <div class="diff-grid">
-            <div class="diff-item" :class="tone(diff.distanceDeltaM)">
+            <div class="diff-item" :class="deltaTone(diff.distanceDeltaM)">
               <b>{{ fmtDeltaMeters(diff.distanceDeltaM) }}</b>
               <i>里程</i>
             </div>
-            <div class="diff-item" :class="tone(diff.durationDeltaMin)">
+            <div class="diff-item" :class="deltaTone(diff.durationDeltaMin)">
               <b>{{ fmtDeltaMinutes(diff.durationDeltaMin) }}</b>
               <i>预计耗时</i>
             </div>
-            <div class="diff-item" :class="tone(diff.ascentDeltaM)">
+            <div class="diff-item" :class="deltaTone(diff.ascentDeltaM)">
               <b>{{ fmtDeltaMeters(diff.ascentDeltaM) }}</b>
               <i>累计爬升</i>
             </div>
