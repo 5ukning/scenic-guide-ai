@@ -82,9 +82,11 @@ public class ProgressService {
 
     private final GraphService graphService;
 
+    private final DecisionService decisionService;
+
     public ProgressService(ProgressMapper progressMapper, PlanMapper planMapper, PlanLegMapper planLegMapper,
             EdgeMapper edgeMapper, CheckinLogMapper checkinLogMapper, PoiMapper poiMapper, TripService tripService,
-            GraphService graphService) {
+            GraphService graphService, DecisionService decisionService) {
         this.progressMapper = progressMapper;
         this.planMapper = planMapper;
         this.planLegMapper = planLegMapper;
@@ -93,6 +95,7 @@ public class ProgressService {
         this.poiMapper = poiMapper;
         this.tripService = tripService;
         this.graphService = graphService;
+        this.decisionService = decisionService;
     }
 
     /** 节点打卡：推进到目标节点并返回节点卡数据。 */
@@ -137,6 +140,8 @@ public class ProgressService {
 
         ProgressData data = progressData(plan, progress);
         data.setNodeCard(nodeCard(target, legs, currentIndex, targetIndex, segmentStart, now));
+        // 落到枢纽白名单才弹决策卡，返回即计一次（同一行程最多 3 张）
+        data.setDecisionCard(decisionService.offerOnCheckin(trip, plan, progress, target));
         return data;
     }
 

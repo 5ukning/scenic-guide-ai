@@ -41,6 +41,9 @@ public class ProgressData {
     /** 节点卡；仅 checkin 返回，校正时为 null */
     private NodeCard nodeCard;
 
+    /** 决策卡；打卡落到枢纽白名单且决策次数未满 3 次时返回 */
+    private DecisionCard decisionCard;
+
     public Long getPlanId() {
         return planId;
     }
@@ -127,5 +130,13 @@ public class ProgressData {
 
     public void setNodeCard(NodeCard nodeCard) {
         this.nodeCard = nodeCard;
+    }
+
+    public DecisionCard getDecisionCard() {
+        return decisionCard;
+    }
+
+    public void setDecisionCard(DecisionCard decisionCard) {
+        this.decisionCard = decisionCard;
     }
 }
