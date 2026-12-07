@@ -1,0 +1,252 @@
+package com.scenic.guide.modules.guide.service;
+
+import com.scenic.guide.common.BusinessException;
+import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
+import com.scenic.guide.modules.guide.dto.PlanDetail;
+import com.scenic.guide.modules.guide.dto.PlanOption;
+import com.scenic.guide.modules.guide.entity.Plan;
+import com.scenic.guide.modules.guide.entity.PlanLeg;
+import com.scenic.guide.modules.guide.entity.Poi;
+import com.scenic.guide.modules.guide.entity.Progress;
+import com.scenic.guide.modules.guide.entity.Trip;
+import com.scenic.guide.modules.guide.mapper.PlanLegMapper;
+import com.scenic.guide.modules.guide.mapper.PlanMapper;
+import com.scenic.guide.modules.guide.mapper.PoiMapper;
+import com.scenic.guide.modules.guide.mapper.ProgressMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * PlanService 单测：方案卡生成、半程兜底、计划落库与互斥校验。
+ */
+class PlanServiceTest {
+
+    private PlanMapper planMapper;
+    private PlanLegMapper planLegMapper;
+    private ProgressMapper progressMapper;
+    private PoiMapper poiMapper;
+    private GraphService graphService;
+    private PlanService planService;
+
+    private final List<Plan> insertedPlans = new ArrayList<>();
+    private final List<PlanLeg> insertedLegs = new ArrayList<>();
+    private final List<Progress> insertedProgress = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() {
+        planMapper = mock(PlanMapper.class);
+        planLegMapper = mock(PlanLegMapper.class);
+        progressMapper = mock(ProgressMapper.class);
+        poiMapper = mock(PoiMapper.class);
+        graphService = mock(GraphService.class);
+        planService = new PlanService(planMapper, planLegMapper, progressMapper, poiMapper, graphService);
+
+        when(planMapper.insert(any(Plan.class))).thenAnswer(invocation -> {
+            Plan plan = invocation.getArgument(0);
+            plan.setId(100L);
+            insertedPlans.add(plan);
+            return 1;
+        });
+        when(planLegMapper.insert(any(PlanLeg.class))).thenAnswer(invocation -> {
+            insertedLegs.add(invocation.getArgument(0));
+            return 1;
+        });
+        when(progressMapper.insert(any(Progress.class))).thenAnswer(invocation -> {
+            insertedProgress.add(invocation.getArgument(0));
+            return 1;
+        });
+        when(planMapper.selectById(100L)).thenAnswer(invocation -> insertedPlans.get(0));
+        when(planLegMapper.selectList(any())).thenAnswer(invocation -> insertedLegs);
+        when(planMapper.selectOne(any())).thenReturn(null);
+        when(planMapper.selectList(any())).thenReturn(List.of());
+        when(graphService.latestRetreatAt(any(), any()))
+                .thenReturn(LocalDateTime.of(2026, 12, 7, 17, 30));
+    }
+
+    private Poi poi(Long id, String code, String name, String type) {
+        Poi poi = new Poi();
+        poi.setId(id);
+        poi.setNodeCode(code);
+        poi.setName(name);
+        poi.setType(type);
+        poi.setTrail("梧桐山北路");
+        poi.setStatus("ENABLED");
+        return poi;
+    }
+
+    private GraphService.Path path(int distance, int ascent, int duration) {
+        return new GraphService.Path(List.of(
+                new GraphService.Arc(11L, 1L, 2L, 2700, 130, 60, "PAVED", 2),
+                new GraphService.Arc(12L, 2L, 5L, 3080, 474, duration - 60, "STEP", 4)), distance, ascent, duration);
+    }
+
+    private Trip trip(Long entryId) {
+        Trip trip = new Trip();
+        trip.setId(9L);
+        trip.setVisitorId(1L);
+        trip.setEntryPoiId(entryId);
+        trip.setState("ACTIVE");
+        trip.setStartAt(LocalDateTime.of(2026, 12, 7, 8, 0));
+        return trip;
+    }
+
+    @Test
+    void optionsReturnSummitCardWithTotalsAndSuitability() {
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectOne(any()))
+                .thenReturn(poi(5L, "P1", "大梧桐顶", "山峰"))
+                .thenReturn(poi(4L, "H3", "好汉坡广场", "枢纽"));
+        when(graphService.shortestPath(1L, 5L)).thenReturn(Optional.of(path(5780, 604, 133)));
+        when(graphService.shortestPath(1L, 4L)).thenReturn(Optional.of(path(4600, 260, 98)));
+        when(graphService.pois()).thenReturn(Map.of(1L, entry, 2L, poi(2L, "P10", "万花屏", "观景"),
+                5L, poi(5L, "P1", "大梧桐顶", "山峰")));
+
+        List<PlanOption> options = planService.options(trip(1L));
+
+        assertEquals(2, options.size(), "E1 只出登顶与半程两张卡，休闲线不对北门开放");
+        PlanOption summit = options.get(0);
+        assertEquals("SUMMIT", summit.getOptionKey());
+        assertTrue(summit.getAvailable());
+        assertEquals(5780, summit.getTotalDistanceM());
+        assertEquals(604, summit.getTotalAscentM());
+        assertEquals(133, summit.getTotalDurationMin());
+        assertTrue(summit.getSuitable().contains("挑战"));
+        assertTrue(summit.getRisks().stream().anyMatch(risk -> risk.contains("陡坡")));
+        assertEquals("HALF", options.get(1).getOptionKey());
+    }
+
+    @Test
+    void halfOptionFallsBackToXiaoWutongWhenHaohanSquareUnreachable() {
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectOne(any())).thenReturn(
+                poi(5L, "P1", "大梧桐顶", "山峰"),
+                poi(4L, "H3", "好汉坡广场", "枢纽"),
+                poi(7L, "P4", "小梧桐", "山峰"));
+        when(graphService.shortestPath(1L, 5L)).thenReturn(Optional.of(path(5780, 604, 133)));
+        when(graphService.shortestPath(1L, 4L)).thenReturn(Optional.empty());
+        when(graphService.shortestPath(1L, 7L)).thenReturn(Optional.of(path(3600, 200, 80)));
+        when(graphService.activeClosures()).thenReturn(List.of());
+        when(graphService.pois()).thenReturn(Map.of());
+
+        List<PlanOption> options = planService.options(trip(1L));
+
+        assertEquals("HALF", options.get(1).getOptionKey());
+        assertEquals("半程·小梧桐折返", options.get(1).getName());
+        assertEquals(7L, options.get(1).getTargetId());
+        assertTrue(options.get(1).getAvailable());
+    }
+
+    @Test
+    void unavailableOptionKeepsReasonInsteadOfHiding() {
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectOne(any())).thenReturn(
+                poi(5L, "P1", "大梧桐顶", "山峰"),
+                poi(4L, "H3", "好汉坡广场", "枢纽"));
+        when(graphService.shortestPath(1L, 5L)).thenReturn(Optional.empty());
+        when(graphService.shortestPath(1L, 4L)).thenReturn(Optional.empty());
+        com.scenic.guide.modules.guide.entity.RealtimeStatus closed =
+                new com.scenic.guide.modules.guide.entity.RealtimeStatus();
+        closed.setStatus("CLOSED");
+        closed.setTitle("泰山涧步道封闭");
+        when(graphService.activeClosures()).thenReturn(List.of(closed));
+
+        List<PlanOption> options = planService.options(trip(1L));
+
+        PlanOption summit = options.get(0);
+        assertFalse(summit.getAvailable());
+        assertEquals("泰山涧步道封闭", summit.getReason());
+        assertEquals(0, summit.getTotalDistanceM());
+    }
+
+    @Test
+    void createWritesPlanLegsAndInitialProgress() {
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        Poi target = poi(5L, "P1", "大梧桐顶", "山峰");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectById(5L)).thenReturn(target);
+        when(poiMapper.selectOne(any())).thenReturn(target);
+        when(graphService.shortestPath(1L, 5L)).thenReturn(Optional.of(path(5780, 604, 133)));
+        when(graphService.pois()).thenReturn(Map.of(1L, entry, 2L, poi(2L, "P10", "万花屏", "观景"),
+                5L, target));
+
+        PlanCreateRequest request = new PlanCreateRequest();
+        request.setOptionKey("SUMMIT");
+        PlanDetail detail = planService.create(trip(1L), request);
+
+        assertEquals(5780, detail.getTotalDistanceM());
+        assertEquals("ACTIVE", detail.getStatus());
+        assertEquals(2, detail.getLegs().size());
+        assertEquals(2, insertedLegs.size());
+        assertEquals("大梧桐顶", detail.getLegs().get(1).getToPoi());
+        assertEquals(1, insertedProgress.size());
+        assertEquals("E1", insertedProgress.get(0).getCheckedCodes());
+        assertEquals(LocalDateTime.of(2026, 12, 7, 17, 30), detail.getLatestRetreatAt());
+    }
+
+    @Test
+    void createRejectsWhenActivePlanExists() {
+        when(planMapper.selectOne(any())).thenReturn(new Plan());
+        PlanCreateRequest request = new PlanCreateRequest();
+        request.setOptionKey("SUMMIT");
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> planService.create(trip(1L), request));
+
+        assertTrue(ex.getMessage().contains("已有进行中的计划"));
+    }
+
+    @Test
+    void createRejectsUnknownOptionKey() {
+        PlanCreateRequest request = new PlanCreateRequest();
+        request.setOptionKey("UNKNOWN");
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> planService.create(trip(1L), request));
+
+        assertTrue(ex.getMessage().contains("方案键"));
+    }
+
+    @Test
+    void detailRejectsPlanOfAnotherTrip() {
+        Plan other = new Plan();
+        other.setId(200L);
+        other.setTripId(999L);
+        when(planMapper.selectById(200L)).thenReturn(other);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> planService.detail(200L, trip(1L)));
+
+        assertTrue(ex.getMessage().contains("计划不存在"));
+    }
+
+    @Test
+    void createUsesDefaultTargetForOptionKey() {
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectOne(org.mockito.ArgumentMatchers.argThat(
+                wrapper -> true))).thenReturn(poi(5L, "P1", "大梧桐顶", "山峰"));
+        when(graphService.shortestPath(eq(1L), eq(5L))).thenReturn(Optional.of(path(5780, 604, 133)));
+        when(graphService.pois()).thenReturn(Map.of(1L, entry));
+
+        PlanCreateRequest request = new PlanCreateRequest();
+        request.setOptionKey("SUMMIT");
+        PlanDetail detail = planService.create(trip(1L), request);
+
+        assertEquals(5L, detail.getTargetId());
+    }
+}
