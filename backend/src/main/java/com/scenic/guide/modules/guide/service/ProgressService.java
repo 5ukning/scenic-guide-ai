@@ -8,9 +8,11 @@ import com.scenic.guide.modules.guide.dto.DataBar;
 import com.scenic.guide.modules.guide.dto.GuidanceAction;
 import com.scenic.guide.modules.guide.dto.GuidanceData;
 import com.scenic.guide.modules.guide.dto.NodeCard;
+import com.scenic.guide.modules.guide.dto.NoticeItem;
 import com.scenic.guide.modules.guide.dto.ProgressData;
 import com.scenic.guide.modules.guide.dto.ProgressUpdateRequest;
 import com.scenic.guide.modules.guide.dto.RouteNodeItem;
+import com.scenic.guide.modules.guide.dto.SplitContext;
 import com.scenic.guide.modules.guide.entity.CheckinLog;
 import com.scenic.guide.modules.guide.entity.Edge;
 import com.scenic.guide.modules.guide.entity.Plan;
@@ -86,9 +88,12 @@ public class ProgressService {
 
     private final RealtimeService realtimeService;
 
+    private final SplitService splitService;
+
     public ProgressService(ProgressMapper progressMapper, PlanMapper planMapper, PlanLegMapper planLegMapper,
             EdgeMapper edgeMapper, CheckinLogMapper checkinLogMapper, PoiMapper poiMapper, TripService tripService,
-            GraphService graphService, DecisionService decisionService, RealtimeService realtimeService) {
+            GraphService graphService, DecisionService decisionService, RealtimeService realtimeService,
+            SplitService splitService) {
         this.progressMapper = progressMapper;
         this.planMapper = planMapper;
         this.planLegMapper = planLegMapper;
@@ -99,6 +104,7 @@ public class ProgressService {
         this.graphService = graphService;
         this.decisionService = decisionService;
         this.realtimeService = realtimeService;
+        this.splitService = splitService;
     }
 
     /** 节点打卡：推进到目标节点并返回节点卡数据。 */
@@ -223,7 +229,13 @@ public class ProgressService {
         data.setActions(actions(chain.size(), currentIndex));
         data.setRetreatAvailable(retreatAvailable(trip, chain.get(currentIndex)));
         // 提示条不参与任何计算，只供顶部展示；封闭已在路网装配时生效（相关方案自然置灰）
-        data.setNotices(realtimeService.notices(trip, plan));
+        List<NoticeItem> notices = new ArrayList<>(realtimeService.notices(trip, plan));
+        SplitContext split = splitService.context(plan, progress);
+        data.setSplit(split);
+        if (split != null && split.getReminders() != null) {
+            notices.addAll(split.getReminders());
+        }
+        data.setNotices(notices);
         return data;
     }
 

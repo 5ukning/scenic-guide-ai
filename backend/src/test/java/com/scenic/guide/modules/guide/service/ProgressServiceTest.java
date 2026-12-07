@@ -61,6 +61,7 @@ class ProgressServiceTest {
     private GraphService graphService;
     private DecisionService decisionService;
     private RealtimeService realtimeService;
+    private SplitService splitService;
     private ProgressService progressService;
 
     private Trip trip;
@@ -81,9 +82,12 @@ class ProgressServiceTest {
         tripService = mock(TripService.class);
         graphService = mock(GraphService.class);
         realtimeService = mock(RealtimeService.class);
+        splitService = mock(SplitService.class);
         when(realtimeService.notices(any(), any())).thenReturn(java.util.List.of());
+        when(splitService.context(any(), any())).thenReturn(null);
         progressService = new ProgressService(progressMapper, planMapper, planLegMapper, edgeMapper,
-                checkinLogMapper, poiMapper, tripService, graphService, decisionService, realtimeService);
+                checkinLogMapper, poiMapper, tripService, graphService, decisionService, realtimeService,
+                splitService);
 
         LocalDateTime start = LocalDateTime.now().minusHours(1);
         trip = new Trip();

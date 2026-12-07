@@ -252,6 +252,26 @@ export function restorePlan(tripId: number, planId: number) {
   return request.post<PlanDetail>(`/trip/${tripId}/plans/${planId}/restore`)
 }
 
+/** 分队请求（api.yaml PlanSplitRequest）。 */
+export interface PlanSplitBody {
+  targetA: number
+  targetB: number
+  meetPoiId: number
+  meetAt: string
+}
+
+/** api.yaml TripSplitResult：两条计划 + 汇合信息。 */
+export interface TripSplitResult {
+  plans: PlanDetail[]
+  meetPoiId: number
+  meetAt: string
+}
+
+/** 分队（F6）；不计入 changeCount。 */
+export function splitTrip(tripId: number, body: PlanSplitBody) {
+  return request.post<TripSplitResult>(`/trip/${tripId}/split`, body)
+}
+
 /** api.yaml DataBar（行进页数据条）。 */
 export interface DataBar {
   walkedM: number
@@ -300,6 +320,19 @@ export interface NoticeItem {
   actions: NoticeAction[]
 }
 
+/** api.yaml SplitContext（分队上下文）：只描述本队视角。 */
+export interface SplitContext {
+  groupTag: 'A' | 'B'
+  meetPoiId?: number | null
+  meetName?: string | null
+  meetAt: string
+  /** 距汇合时刻的分钟数；负数表示已过 */
+  minutesToMeet: number
+  arrivedAtMeet: boolean
+  reminders: NoticeItem[]
+  waitingAdvice?: string | null
+}
+
 /** api.yaml GuidanceData（行进主屏）。 */
 export interface GuidanceData {
   tripId: number
@@ -309,6 +342,8 @@ export interface GuidanceData {
   actions: GuidanceAction[]
   retreatAvailable: boolean
   notices?: NoticeItem[]
+  /** 分队上下文；没分队时为 null */
+  split?: SplitContext | null
 }
 
 /** api.yaml ProgressData.nodeCard（节点卡）。 */

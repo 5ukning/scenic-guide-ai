@@ -8,11 +8,14 @@ import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
 import com.scenic.guide.modules.guide.dto.PlanDetail;
 import com.scenic.guide.modules.guide.dto.PlanDiff;
 import com.scenic.guide.modules.guide.dto.PlanOption;
+import com.scenic.guide.modules.guide.dto.PlanSplitRequest;
 import com.scenic.guide.modules.guide.dto.TripCreateRequest;
 import com.scenic.guide.modules.guide.dto.TripDetail;
+import com.scenic.guide.modules.guide.dto.TripSplitResult;
 import com.scenic.guide.modules.guide.entity.Trip;
 import com.scenic.guide.modules.guide.service.CurrentVisitor;
 import com.scenic.guide.modules.guide.service.PlanService;
+import com.scenic.guide.modules.guide.service.SplitService;
 import com.scenic.guide.modules.guide.service.TripService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,11 +40,15 @@ public class TripController {
 
     private final PlanService planService;
 
+    private final SplitService splitService;
+
     private final CurrentVisitor currentVisitor;
 
-    public TripController(TripService tripService, PlanService planService, CurrentVisitor currentVisitor) {
+    public TripController(TripService tripService, PlanService planService, SplitService splitService,
+            CurrentVisitor currentVisitor) {
         this.tripService = tripService;
         this.planService = planService;
+        this.splitService = splitService;
         this.currentVisitor = currentVisitor;
     }
 
@@ -105,6 +112,13 @@ public class TripController {
         request.setBranchPoiId(branchPoiId);
         request.setReason(reason);
         return Result.ok(planService.previewChange(trip, planId, request));
+    }
+
+    /** 分队（F6）：两条计划 + 两条独立进度，不计入 change_count。 */
+    @PostMapping("/{tripId}/split")
+    public Result<TripSplitResult> split(@PathVariable Long tripId, @Valid @RequestBody PlanSplitRequest request) {
+        Trip trip = requireTrip(tripId);
+        return Result.ok(splitService.split(trip, request));
     }
 
     @PostMapping("/{tripId}/plans/{planId}/restore")
