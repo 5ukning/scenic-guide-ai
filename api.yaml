@@ -3757,6 +3757,13 @@ components:
             actualSegmentMin:
               type: integer
               description: 本段实际耗时（分钟），超过计划即标红
+        decisionCard:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/DecisionCard'
+          description: >-
+            打卡落到枢纽白名单（H1/H2/H3/H5/P4）且 trip.decision_count < 3 时返回，其余情况为 null；
+            返回即计入决策次数，同一行程最多 3 张
 
     # ==================== v2.0 决策卡 ====================
 

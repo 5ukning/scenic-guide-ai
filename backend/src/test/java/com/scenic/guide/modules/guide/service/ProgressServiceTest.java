@@ -59,6 +59,7 @@ class ProgressServiceTest {
     private PoiMapper poiMapper;
     private TripService tripService;
     private GraphService graphService;
+    private DecisionService decisionService;
     private ProgressService progressService;
 
     private Trip trip;
@@ -74,11 +75,12 @@ class ProgressServiceTest {
         planLegMapper = mock(PlanLegMapper.class);
         edgeMapper = mock(EdgeMapper.class);
         checkinLogMapper = mock(CheckinLogMapper.class);
+        decisionService = mock(DecisionService.class);
         poiMapper = mock(PoiMapper.class);
         tripService = mock(TripService.class);
         graphService = mock(GraphService.class);
         progressService = new ProgressService(progressMapper, planMapper, planLegMapper, edgeMapper,
-                checkinLogMapper, poiMapper, tripService, graphService);
+                checkinLogMapper, poiMapper, tripService, graphService, decisionService);
 
         LocalDateTime start = LocalDateTime.now().minusHours(1);
         trip = new Trip();
