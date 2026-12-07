@@ -25,8 +25,11 @@ public class GuidanceData {
     /** 当前是否仍可下撤 */
     private Boolean retreatAvailable;
 
-    /** 顶部提示条：封闭 > 超时未下撤 > 风险与天气 */
+    /** 顶部提示条：封闭 > 超时未下撤 > 风险与天气 > 汇合提醒 */
     private List<NoticeItem> notices;
+
+    /** 分队上下文；没分队时为 null */
+    private SplitContext split;
 
     public Long getTripId() {
         return tripId;
@@ -74,6 +77,14 @@ public class GuidanceData {
 
     public void setNotices(List<NoticeItem> notices) {
         this.notices = notices;
+    }
+
+    public SplitContext getSplit() {
+        return split;
+    }
+
+    public void setSplit(SplitContext split) {
+        this.split = split;
     }
 
     public Boolean getRetreatAvailable() {

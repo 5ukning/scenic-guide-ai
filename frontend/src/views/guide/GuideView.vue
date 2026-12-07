@@ -16,6 +16,7 @@ import {
   type TripDetail,
 } from '@/api/guide'
 import { readSnapshot, saveSnapshot, SNAPSHOT_KEYS } from '@/common/offline'
+import { useTripStore } from '@/stores/trip'
 import { showToast } from '@/common/toast'
 import DecisionCardOverlay from './components/DecisionCardOverlay.vue'
 import HelpPanel from './components/HelpPanel.vue'
@@ -24,8 +25,19 @@ import RealtimeBanner from './components/RealtimeBanner.vue'
 
 const route = useRoute()
 const router = useRouter()
+const tripStore = useTripStore()
 
 const tripId = Number(route.params.tripId)
+
+/**
+ * 分队后有两支并行计划，必须指定看哪一队：
+ * 地址栏 planId 优先（分享/刷新可复原），其次是选方案时存下的计划。
+ */
+const pinnedPlanId = computed(() => {
+  const wanted = Number(route.query.planId)
+  if (Number.isFinite(wanted) && wanted > 0) return wanted
+  return tripStore.plan?.planId ?? undefined
+})
 
 const data = ref<GuidanceData | null>(null)
 /** 版本链只用来判断「原计划是否还留着」，不参与引导计算。 */
@@ -83,6 +95,18 @@ const etaOverClosing = computed(() => {
 const checkinAction = computed(() => data.value?.actions.find((item) => item.action === 'CHECKIN') ?? null)
 const changeAction = computed(() => data.value?.actions.find((item) => item.action === 'CHANGE') ?? null)
 
+/** 分队后的汇合信息：本队视角，不显示对方进度。 */
+const splitInfo = computed(() => data.value?.split ?? null)
+
+/** 汇合倒计时文案：已到汇合点 / 还剩几分钟 / 已过几分钟。 */
+const splitCountdown = computed(() => {
+  const split = splitInfo.value
+  if (!split) return ''
+  if (split.arrivedAtMeet) return '已到汇合点'
+  if (split.minutesToMeet > 0) return `还有 ${split.minutesToMeet} 分钟`
+  return `已过 ${-split.minutesToMeet} 分钟`
+})
+
 /** 改过线才有「原计划已保留」这条常驻提示。 */
 const hasPreserved = computed(() => (trip.value?.plans.length ?? 0) > 1)
 
@@ -133,6 +157,13 @@ function fmtElapsed(seconds: number): string {
   return hour > 0 ? `${hour} 时 ${minute} 分` : `${minute} 分`
 }
 
+function fmtClock(value?: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
 function fmtTime(value?: string | null): string {
   if (!value) return ''
   const date = new Date(value)
@@ -145,7 +176,7 @@ async function load(silent = false): Promise<void> {
   try {
     // 版本链只取一次：之后每次轮询只刷引导数据
     const [guidance, detail] = await Promise.all([
-      getGuidance(tripId, undefined),
+      getGuidance(tripId, pinnedPlanId.value),
       trip.value ? Promise.resolve(trip.value) : getTripDetail(tripId),
     ])
     data.value = guidance
@@ -368,6 +399,14 @@ onBeforeUnmount(() => {
       <p v-else-if="bar" class="retreat-tip">长按此条可呼出「我走不动了」</p>
     </header>
 
+    <!-- 分队：本队标识 + 汇合倒计时 -->
+    <div v-if="splitInfo" class="split-bar" :class="{ late: splitInfo.minutesToMeet <= 0 }">
+      <span class="split-tag">{{ splitInfo.groupTag }} 队</span>
+      <span class="split-meet">汇合 {{ splitInfo.meetName }} · {{ fmtClock(splitInfo.meetAt) }}</span>
+      <span class="split-left">{{ splitCountdown }}</span>
+    </div>
+    <p v-if="splitInfo?.waitingAdvice" class="split-advice">{{ splitInfo.waitingAdvice }}</p>
+
     <!-- 顶部常驻：原计划已保留（改过线才出现） -->
     <div v-if="hasPreserved" class="keep-bar">
       <span class="keep-text">原计划已保留</span>
@@ -566,6 +605,56 @@ onBeforeUnmount(() => {
   background: #fdf0ee;
   color: var(--danger);
   font-size: 12px;
+}
+
+.split-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--brand-soft);
+}
+
+.split-bar.late {
+  background: #fdf0ee;
+}
+
+.split-tag {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.split-meet {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.split-left {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--brand-deep);
+}
+
+.split-bar.late .split-left {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.split-advice {
+  flex: none;
+  margin: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #fdf0ee;
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.65;
 }
 
 .keep-bar {

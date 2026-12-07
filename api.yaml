@@ -3756,10 +3756,51 @@ components:
         notices:
           type: array
           description: >-
-            顶部提示条，按优先级排列：CLOSURE（封闭）> OVERDUE（超时未下撤）> RISK（风险与天气）。
+            顶部提示条，按优先级排列：CLOSURE（封闭）> OVERDUE（超时未下撤）> RISK（风险与天气）> SPLIT（汇合提醒）。
             封闭记录在路网装配时已生效，相关方案因此置灰。
           items:
             $ref: '#/components/schemas/NoticeItem'
+        split:
+          $ref: '#/components/schemas/SplitContext'
+
+    SplitContext:
+      type: object
+      description: >-
+        分队上下文（F6）；没分队时为 null。只描述本队视角：另一队的实时进度不跨设备暴露，
+        提醒只能基于约定汇合时刻推。
+      required: [groupTag, meetAt, minutesToMeet, arrivedAtMeet, reminders]
+      properties:
+        groupTag:
+          type: string
+          enum: [A, B]
+          description: 本队标识
+        meetPoiId:
+          type: integer
+          format: int64
+          nullable: true
+        meetName:
+          type: string
+          nullable: true
+          description: 汇合节点名称
+        meetAt:
+          type: string
+          format: date-time
+          description: 约定汇合时刻
+        minutesToMeet:
+          type: integer
+          description: 距汇合时刻的分钟数；负数表示已过
+        arrivedAtMeet:
+          type: boolean
+          description: 本队是否已到达汇合节点
+        reminders:
+          type: array
+          description: 汇合前 15 分钟起的提醒（两队在各自手机上都会收到）
+          items:
+            $ref: '#/components/schemas/NoticeItem'
+        waitingAdvice:
+          type: string
+          nullable: true
+          description: 超时 30 分钟仍未汇合的等待建议；未超时为 null
 
     NoticeItem:
       type: object
@@ -3768,8 +3809,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [CLOSURE, RISK, OVERDUE, OFFLINE]
-          description: CLOSURE 封闭 / RISK 风险与天气 / OVERDUE 超时未下撤 / OFFLINE 离线
+          enum: [CLOSURE, RISK, OVERDUE, SPLIT, OFFLINE]
+          description: CLOSURE 封闭 / RISK 风险与天气 / OVERDUE 超时未下撤 / SPLIT 汇合提醒 / OFFLINE 离线
         level:
           type: string
           enum: [DANGER, WARN, INFO]
