@@ -125,6 +125,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '路线配置', pageId: 'A-08', roles: ADMIN_ROLES } satisfies AppRouteMeta,
   },
   {
+    path: '/admin/poi',
+    name: 'admin-poi',
+    component: () => import('@/views/admin/PoiAdminView.vue'),
+    meta: { title: '节点与路段维护', pageId: 'A-10', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/admin/realtime',
+    name: 'admin-realtime',
+    component: () => import('@/views/admin/RealtimeAdminView.vue'),
+    meta: { title: '实时状态维护', pageId: 'A-11', roles: ADMIN_ROLES } satisfies AppRouteMeta,
+  },
+  {
     path: '/admin/welcome-config',
     name: 'admin-welcome-config',
     component: () => import('@/views/admin/WelcomeConfigView.vue'),

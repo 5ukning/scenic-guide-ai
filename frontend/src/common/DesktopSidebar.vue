@@ -70,6 +70,16 @@ const adminNav: NavItem[] = [
     paths: ['M4 8h16', 'M4 16h16', 'M9 5v6', 'M15 13v6'],
   },
   {
+    to: '/admin/poi',
+    label: '节点与路段',
+    paths: ['M12 3.5 4 8v8l8 4.5 8-4.5V8l-8-4.5z', 'M4 8l8 4.5L20 8', 'M12 12.5V21'],
+  },
+  {
+    to: '/admin/realtime',
+    label: '实时状态',
+    paths: ['M12 4v3', 'M12 17v3', 'M4 12h3', 'M17 12h3', 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'],
+  },
+  {
     to: '/admin/welcome-config',
     label: '欢迎语配置',
     paths: ['M4 5h16v11H9l-5 4V5z', 'M9 10h6'],

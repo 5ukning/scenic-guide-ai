@@ -608,3 +608,198 @@ export function getHelp(tripId?: number, planId?: number) {
   if (planId) params.planId = planId
   return request.get<HelpData>('/help', { params })
 }
+
+// ==================== 管理端（A-10 / A-11，需 ADMIN / OPERATOR） ====================
+
+/** api.yaml PoiType 取值；节点类型不新增虚构类型。 */
+export const POI_TYPES = [
+  '入口',
+  '枢纽',
+  '山峰',
+  '观景',
+  '水景',
+  '路段',
+  '设施',
+  '交通',
+  '岔口',
+  '地标',
+  '打卡点',
+  '终点',
+] as const
+
+/** api.yaml PoiItem（管理端列表项）。 */
+export interface PoiAdminItem {
+  id: number
+  nodeCode: string
+  name: string
+  type: string
+  trail?: string | null
+  area?: string | null
+  elevM?: number | null
+  lat?: number | null
+  lng?: number | null
+  coordStatus?: string | null
+  confidence?: string | null
+  sourceNote?: string | null
+  entryGroup?: 'OFFICIAL' | 'EXTRA' | null
+  transfer?: string | null
+  feature?: string | null
+  status?: 'ENABLED' | 'DISABLED' | null
+}
+
+/** api.yaml PoiSaveRequest：三档讲解在服务层落到 poi_note。 */
+export interface PoiSaveBody {
+  nodeCode: string
+  name: string
+  type: string
+  trail?: string | null
+  area?: string | null
+  elevM?: number | null
+  lat?: number | null
+  lng?: number | null
+  coordStatus?: string | null
+  confidence?: string | null
+  entryGroup?: 'OFFICIAL' | 'EXTRA' | null
+  transfer?: string | null
+  feature?: string | null
+  noteLine?: string | null
+  notePara?: string | null
+  noteDeep?: string | null
+  sortNo?: number
+  status?: 'ENABLED' | 'DISABLED'
+}
+
+/** api.yaml EdgeItem（路段，带派生节点编号与名称）。 */
+export interface EdgeAdminItem {
+  id: number
+  fromPoiId: number
+  fromCode?: string
+  fromName?: string
+  toPoiId: number
+  toCode?: string
+  toName?: string
+  name?: string | null
+  distanceM: number
+  ascentM?: number
+  descentM?: number
+  durationMin: number
+  surface?: 'PAVED' | 'STEP' | 'DIRT' | 'MIXED' | null
+  difficulty?: number
+  seasonal?: boolean
+  closed?: boolean
+  closeReason?: string | null
+  bidirectional?: boolean
+  sourceNote?: string | null
+}
+
+/** api.yaml EdgeSaveRequest。 */
+export interface EdgeSaveBody {
+  fromPoiId: number
+  toPoiId: number
+  name?: string | null
+  distanceM: number
+  ascentM?: number
+  descentM?: number
+  durationMin: number
+  surface?: 'PAVED' | 'STEP' | 'DIRT' | 'MIXED'
+  difficulty?: number
+  seasonal?: boolean
+  closed?: boolean
+  closeReason?: string | null
+  bidirectional?: boolean
+  sourceNote: string
+}
+
+/** api.yaml RealtimeSaveRequest。 */
+export interface RealtimeSaveBody {
+  targetType: 'POI' | 'EDGE' | 'TRAIL' | 'ENTRY'
+  targetCode?: string | null
+  status: 'NORMAL' | 'CLOSED' | 'RISK'
+  title: string
+  detail?: string | null
+  effectiveFrom: string
+  effectiveTo?: string | null
+}
+
+export interface PoiAdminQuery {
+  keyword?: string
+  type?: string
+  status?: string
+  current?: number
+  size?: number
+}
+
+export interface EdgeAdminQuery {
+  fromPoiId?: number
+  toPoiId?: number
+  keyword?: string
+  current?: number
+  size?: number
+}
+
+export interface RealtimeAdminQuery {
+  targetType?: string
+  status?: string
+  current?: number
+  size?: number
+}
+
+/** 管理端节点分页（含 DISABLED）。 */
+export function listAdminPoi(params: PoiAdminQuery) {
+  return request.get<PageResult<PoiAdminItem>>('/admin/poi', { params })
+}
+
+/** 新增节点，返回落库后的节点。 */
+export function createAdminPoi(body: PoiSaveBody) {
+  return request.post<PoiAdminItem>('/admin/poi', body)
+}
+
+/** 编辑节点。 */
+export function updateAdminPoi(id: number, body: PoiSaveBody) {
+  return request.put<PoiAdminItem>(`/admin/poi/${id}`, body)
+}
+
+/** 删除节点；被路段或历史行程引用时后端返回 400。 */
+export function deleteAdminPoi(id: number) {
+  return request.delete<void>(`/admin/poi/${id}`)
+}
+
+/** 管理端路段分页。 */
+export function listAdminEdge(params: EdgeAdminQuery) {
+  return request.get<PageResult<EdgeAdminItem>>('/admin/edge', { params })
+}
+
+/** 新增路段。 */
+export function createAdminEdge(body: EdgeSaveBody) {
+  return request.post<EdgeAdminItem>('/admin/edge', body)
+}
+
+/** 编辑路段。 */
+export function updateAdminEdge(id: number, body: EdgeSaveBody) {
+  return request.put<EdgeAdminItem>(`/admin/edge/${id}`, body)
+}
+
+/** 删除路段；被历史行程引用时后端返回 400。 */
+export function deleteAdminEdge(id: number) {
+  return request.delete<void>(`/admin/edge/${id}`)
+}
+
+/** 管理端实时状态分页（含已失效记录）。 */
+export function listAdminRealtime(params: RealtimeAdminQuery) {
+  return request.get<PageResult<RealtimeItem>>('/admin/realtime', { params })
+}
+
+/** 新增实时状态；写入即失效图缓存。 */
+export function createAdminRealtime(body: RealtimeSaveBody) {
+  return request.post<RealtimeItem>('/admin/realtime', body)
+}
+
+/** 编辑实时状态；status 置 NORMAL 即解除封闭。 */
+export function updateAdminRealtime(id: number, body: RealtimeSaveBody) {
+  return request.put<RealtimeItem>(`/admin/realtime/${id}`, body)
+}
+
+/** 删除实时状态。 */
+export function deleteAdminRealtime(id: number) {
+  return request.delete<void>(`/admin/realtime/${id}`)
+}

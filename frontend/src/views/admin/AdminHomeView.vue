@@ -39,6 +39,23 @@ function logout() {
           <h4>路线配置</h4>
           <p>推荐路线与讲解重点</p>
         </div>
+        <div class="admin-card" @click="router.push('/admin/poi')">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3.5 4 8v8l8 4.5 8-4.5V8l-8-4.5z" />
+            <path d="M4 8l8 4.5L20 8" />
+            <path d="M12 12.5V21" />
+          </svg>
+          <h4>节点与路段</h4>
+          <p>节点讲解与路段封闭</p>
+        </div>
+        <div class="admin-card" @click="router.push('/admin/realtime')">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 4v3M12 17v3M4 12h3M17 12h3" />
+            <circle cx="12" cy="12" r="3.5" />
+          </svg>
+          <h4>实时状态</h4>
+          <p>封闭、天气与临时管制</p>
+        </div>
         <div class="admin-card" @click="router.push('/admin/welcome-config')">
           <svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3z" /><path d="M8 10h8M8 13h5" /></svg>
           <h4>欢迎语配置</h4>
