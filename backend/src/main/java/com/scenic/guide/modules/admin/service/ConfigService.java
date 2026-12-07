@@ -12,7 +12,6 @@ import com.scenic.guide.modules.admin.entity.DocumentPermission;
 import com.scenic.guide.modules.admin.mapper.DocumentPermissionMapper;
 import com.scenic.guide.modules.chat.entity.SystemConfig;
 import com.scenic.guide.modules.chat.mapper.SystemConfigMapper;
-import com.scenic.guide.modules.knowledge.entity.KbDocument;
 import com.scenic.guide.modules.knowledge.mapper.KbDocumentMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
