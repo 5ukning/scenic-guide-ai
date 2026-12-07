@@ -1,8 +1,11 @@
 package com.scenic.guide.modules.guide.controller;
 
 import com.scenic.guide.common.Result;
+import com.scenic.guide.modules.guide.dto.PlanChangeRequest;
+import com.scenic.guide.modules.guide.dto.PlanChangeResult;
 import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
 import com.scenic.guide.modules.guide.dto.PlanDetail;
+import com.scenic.guide.modules.guide.dto.PlanDiff;
 import com.scenic.guide.modules.guide.dto.PlanOption;
 import com.scenic.guide.modules.guide.dto.TripCreateRequest;
 import com.scenic.guide.modules.guide.dto.TripDetail;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -68,6 +72,26 @@ public class TripController {
     public Result<PlanDetail> planDetail(@PathVariable Long tripId, @PathVariable Long planId) {
         Trip trip = requireTrip(tripId);
         return Result.ok(planService.detail(planId, trip));
+    }
+
+    @PostMapping("/{tripId}/plans/{planId}/change")
+    public Result<PlanChangeResult> changePlan(@PathVariable Long tripId, @PathVariable Long planId,
+            @Valid @RequestBody PlanChangeRequest request) {
+        Trip trip = requireTrip(tripId);
+        return Result.ok(planService.change(trip, planId, request));
+    }
+
+    @GetMapping("/{tripId}/plans/{planId}/diff")
+    public Result<PlanDiff> planDiff(@PathVariable Long tripId, @PathVariable Long planId,
+            @RequestParam(required = false) Long againstId) {
+        Trip trip = requireTrip(tripId);
+        return Result.ok(planService.diff(trip, planId, againstId));
+    }
+
+    @PostMapping("/{tripId}/plans/{planId}/restore")
+    public Result<PlanDetail> restorePlan(@PathVariable Long tripId, @PathVariable Long planId) {
+        Trip trip = requireTrip(tripId);
+        return Result.ok(planService.restore(trip, planId));
     }
 
     private Trip requireTrip(Long tripId) {
