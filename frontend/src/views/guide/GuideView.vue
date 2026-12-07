@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { checkin, getGuidance, type GuidanceData, type ProgressData, type RouteNodeItem } from '@/api/guide'
+import {
+  checkin,
+  finishTrip,
+  getGuidance,
+  type GuidanceData,
+  type ProgressData,
+  type RouteNodeItem,
+} from '@/api/guide'
 import { showToast } from '@/common/toast'
 import NodeCardOverlay from './components/NodeCardOverlay.vue'
 
@@ -14,6 +21,8 @@ const data = ref<GuidanceData | null>(null)
 const loading = ref(false)
 const pickerOpen = ref(false)
 const tiredOpen = ref(false)
+const finishOpen = ref(false)
+const finishing = ref(false)
 const checked = ref<ProgressData | null>(null)
 const submitting = ref(false)
 
@@ -120,6 +129,21 @@ function askOneQuestion(): void {
   void router.push('/chat')
 }
 
+/** 结束行程：不要求到顶，结算页会标注「未完成」并保留已走数据。 */
+async function confirmFinish(): Promise<void> {
+  if (!data.value) return
+  finishing.value = true
+  try {
+    await finishTrip(tripId, data.value.planId)
+    finishOpen.value = false
+    await router.replace(`/guide/${tripId}/summary`)
+  } catch {
+    // 请求层已统一提示
+  } finally {
+    finishing.value = false
+  }
+}
+
 function tryChange(): void {
   showToast(changeAction.value?.reason || '路线变更开发中')
 }
@@ -222,6 +246,7 @@ onBeforeUnmount(() => {
         <button class="btn ghost" type="button" @click="askOneQuestion">问一句</button>
         <button class="btn ghost" type="button" @click="tryChange">改路线</button>
       </div>
+      <button class="finish-link" type="button" @click="finishOpen = true">结束行程并结算</button>
     </footer>
 
     <!-- 打卡节点选择 -->
@@ -243,6 +268,23 @@ onBeforeUnmount(() => {
           <span class="pick-name">{{ node.name }}</span>
           <span class="pick-meta">{{ fmtKm(node.distanceFromStartM) }}</span>
         </button>
+      </section>
+    </div>
+
+    <!-- 结束行程确认 -->
+    <div v-if="finishOpen" class="guide-mask" @click.self="finishOpen = false">
+      <section class="guide-sheet">
+        <header class="sheet-head">
+          <h2>结束这次行程？</h2>
+          <button class="close" type="button" @click="finishOpen = false">×</button>
+        </header>
+        <p class="sheet-tip">
+          结束后会生成成绩单：已走里程、累计爬升、用时、步数都会保留，没到顶也可以结算。
+        </p>
+        <button class="btn primary sm" type="button" :disabled="finishing" @click="confirmFinish">
+          {{ finishing ? '正在结算…' : '结束并看成绩单' }}
+        </button>
+        <button class="btn sm ghost" type="button" @click="finishOpen = false">还没走完，继续</button>
       </section>
     </div>
 
@@ -460,6 +502,18 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 10px;
   margin-top: 10px;
+}
+
+.finish-link {
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px 0 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .btn.ghost {

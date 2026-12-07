@@ -273,3 +273,105 @@ export function checkin(tripId: number, body: { poiId?: number; nodeCode?: strin
 export function updateProgress(tripId: number, body: { planId?: number; walkedM?: number; steps?: number }) {
   return request.put<ProgressData>(`/trip/${tripId}/progress`, body)
 }
+
+/** api.yaml SummaryStat（成绩单四数字）。 */
+export interface SummaryStat {
+  totalDistanceM: number
+  totalAscentM: number
+  totalElapsedS: number
+  steps: number
+  stepsSource: string
+}
+
+/** api.yaml ProfilePoint（剖面点）。 */
+export interface ProfilePoint {
+  nodeCode: string
+  name: string
+  elevM?: number | null
+  cumDistanceM: number
+  visited: boolean
+  segmentMinutes?: number | null
+}
+
+/** api.yaml LegCompareItem（计划 vs 实际）。 */
+export interface LegCompareItem {
+  seq: number
+  fromName?: string
+  toName?: string
+  plannedMin: number
+  actualMin?: number | null
+  over: boolean
+}
+
+/** api.yaml PlanChangeItem（变更记录）。 */
+export interface PlanChangeItem {
+  version: number
+  reason: string
+  name?: string
+  createdAt?: string
+}
+
+/** api.yaml MissedItem（遗漏节点）。 */
+export interface MissedItem {
+  poiId: number
+  nodeCode: string
+  name: string
+  oneLine?: string | null
+}
+
+/** api.yaml SummaryData（成绩单）。 */
+export interface SummaryData {
+  tripId: number
+  completed: boolean
+  stats: SummaryStat
+  profile: ProfilePoint[]
+  legCompare: LegCompareItem[]
+  changes: PlanChangeItem[]
+  missed: MissedItem[]
+  nextSuggestion: string
+  dataNote: string
+}
+
+/** api.yaml ShareData（分享卡）。 */
+export interface ShareData {
+  tripId: number
+  title: string
+  startAt?: string
+  endAt?: string | null
+  completed: boolean
+  stats: SummaryStat
+  nodeCount: number
+  routeShape: { x: number; y: number }[]
+  dataNote?: string
+}
+
+/** 结束行程并结算（未完成也可）。 */
+export function finishTrip(tripId: number, planId: number) {
+  return request.post<TripDetail>(`/trip/${tripId}/finish`, { planId })
+}
+
+/** 成绩单。 */
+export function getSummary(tripId: number) {
+  return request.get<SummaryData>(`/trip/${tripId}/summary`)
+}
+
+/** 分享卡数据（不含坐标）。 */
+export function getShare(tripId: number) {
+  return request.get<ShareData>(`/trip/${tripId}/share`)
+}
+
+/** 加入下次清单（幂等）。 */
+export function addWishlist(tripId: number, poiId: number) {
+  return request.post<WishlistItem>(`/trip/${tripId}/wishlist`, { poiId })
+}
+
+/** api.yaml WishlistItem。 */
+export interface WishlistItem {
+  id: number
+  poiId: number
+  nodeCode: string
+  name: string
+  oneLine?: string | null
+  sourceTripId?: number
+  createdAt?: string
+}

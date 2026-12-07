@@ -11,12 +11,14 @@ import com.scenic.guide.modules.guide.dto.NodeCard;
 import com.scenic.guide.modules.guide.dto.ProgressData;
 import com.scenic.guide.modules.guide.dto.ProgressUpdateRequest;
 import com.scenic.guide.modules.guide.dto.RouteNodeItem;
+import com.scenic.guide.modules.guide.entity.CheckinLog;
 import com.scenic.guide.modules.guide.entity.Edge;
 import com.scenic.guide.modules.guide.entity.Plan;
 import com.scenic.guide.modules.guide.entity.PlanLeg;
 import com.scenic.guide.modules.guide.entity.Poi;
 import com.scenic.guide.modules.guide.entity.Progress;
 import com.scenic.guide.modules.guide.entity.Trip;
+import com.scenic.guide.modules.guide.mapper.CheckinLogMapper;
 import com.scenic.guide.modules.guide.mapper.EdgeMapper;
 import com.scenic.guide.modules.guide.mapper.PlanLegMapper;
 import com.scenic.guide.modules.guide.mapper.PlanMapper;
@@ -72,6 +74,8 @@ public class ProgressService {
 
     private final EdgeMapper edgeMapper;
 
+    private final CheckinLogMapper checkinLogMapper;
+
     private final PoiMapper poiMapper;
 
     private final TripService tripService;
@@ -79,11 +83,13 @@ public class ProgressService {
     private final GraphService graphService;
 
     public ProgressService(ProgressMapper progressMapper, PlanMapper planMapper, PlanLegMapper planLegMapper,
-            EdgeMapper edgeMapper, PoiMapper poiMapper, TripService tripService, GraphService graphService) {
+            EdgeMapper edgeMapper, CheckinLogMapper checkinLogMapper, PoiMapper poiMapper, TripService tripService,
+            GraphService graphService) {
         this.progressMapper = progressMapper;
         this.planMapper = planMapper;
         this.planLegMapper = planLegMapper;
         this.edgeMapper = edgeMapper;
+        this.checkinLogMapper = checkinLogMapper;
         this.poiMapper = poiMapper;
         this.tripService = tripService;
         this.graphService = graphService;
@@ -127,6 +133,7 @@ public class ProgressService {
         progress.setCheckedCodes(joinCodes(chain, targetIndex));
         progress.setUpdatedAt(now);
         progressMapper.updateById(progress);
+        writeLog(trip, plan, target, "CHECKIN", now);
 
         ProgressData data = progressData(plan, progress);
         data.setNodeCard(nodeCard(target, legs, currentIndex, targetIndex, segmentStart, now));
@@ -147,7 +154,7 @@ public class ProgressService {
                 throw new BusinessException(ErrorCode.PARAM_ERROR, "仅支持前进校正，请填写不小于当前的里程");
             }
             progress.setWalkedM(request.getWalkedM());
-            advanceByDistance(progress, legs, request.getWalkedM());
+            advanceByDistance(trip, plan, progress, legs, request.getWalkedM(), now);
         }
         if (request.getSteps() != null) {
             int base = progress.getBaseSteps() == null ? 0 : progress.getBaseSteps();
@@ -241,7 +248,7 @@ public class ProgressService {
         boolean canCheckin = currentIndex < nodeCount - 1;
         actions.add(action("CHECKIN", "我到了", canCheckin, canCheckin ? null : "已到终点，可以结束行程"));
         actions.add(action("CHANGE", "改路线", false, "变更功能开发中"));
-        actions.add(action("FINISH", "结束行程", false, "结算功能开发中"));
+        actions.add(action("FINISH", "结束行程", true, null));
         actions.add(action("HELP", "求助", true, null));
         return actions;
     }
@@ -309,7 +316,8 @@ public class ProgressService {
     }
 
     /** 校正里程后把当前节点推到「累计里程不超过该值的最远节点」，只前进不后退。 */
-    private void advanceByDistance(Progress progress, List<PlanLeg> legs, int walkedM) {
+    private void advanceByDistance(Trip trip, Plan plan, Progress progress, List<PlanLeg> legs, int walkedM,
+            LocalDateTime now) {
         List<Long> chain = chain(legs);
         int cumulative = 0;
         int index = 0;
@@ -324,7 +332,23 @@ public class ProgressService {
         if (index > chain.indexOf(progress.getCurrentPoiId())) {
             progress.setCurrentPoiId(chain.get(index));
             progress.setCheckedCodes(joinCodes(chain, index));
+            Poi arrived = graphService.pois().get(chain.get(index));
+            if (arrived != null) {
+                writeLog(trip, plan, arrived, "ADJUST", now);
+            }
         }
+    }
+
+    /** 记一条到达日志：成绩单的逐段实际用时靠它，跳过的中间节点不记（记为 0 分钟等于编数据）。 */
+    private void writeLog(Trip trip, Plan plan, Poi poi, String source, LocalDateTime at) {
+        CheckinLog log = new CheckinLog();
+        log.setTripId(trip == null ? null : trip.getId());
+        log.setPlanId(plan == null ? null : plan.getId());
+        log.setPoiId(poi.getId());
+        log.setNodeCode(poi.getNodeCode());
+        log.setSource(source);
+        log.setCheckedAt(at);
+        checkinLogMapper.insert(log);
     }
 
     private Plan requirePlan(Trip trip, Long planId) {
