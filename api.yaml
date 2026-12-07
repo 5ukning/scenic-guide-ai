@@ -1770,6 +1770,46 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
+  /api/trip/wishlist:
+    get:
+      tags: [trip]
+      summary: 下次清单（跨行程，按游客维度）
+      operationId: listWishlist
+      description: 返回当前登录游客的下次清单，按加入时间倒序；不含他人数据。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/wishlist/{poiId}:
+    delete:
+      tags: [trip]
+      summary: 从下次清单删除
+      operationId: removeWishlist
+      description: 幂等：删不存在的记录也返回成功，不弹「找不到」。
+      parameters:
+        - name: poiId
+          in: path
+          required: true
+          description: 节点 ID，对应 visit_wishlist.poi_id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
   /api/realtime/status:
     get:
       tags: [realtime]
@@ -4212,7 +4252,28 @@ components:
           description: 已弹出决策卡次数（全程 ≤3），对应 trip.decision_count
         planCount:
           type: integer
-          description: 版本数（派生字段）
+          description: 版本数
+        latestPlanName:
+          type: string
+          nullable: true
+          description: 最新版本计划名；没有版本时为 null
+        latestVersion:
+          type: integer
+          nullable: true
+          description: 最新版本号
+        latestPlanStatus:
+          type: string
+          nullable: true
+          enum: [ACTIVE, SUPERSEDED, COMPLETED, ABANDONED]
+          description: 最新版本状态
+        latestTotalDistanceM:
+          type: integer
+          nullable: true
+          description: 最新版本总里程（米）
+        latestTotalDurationMin:
+          type: integer
+          nullable: true
+          description: 最新版本总耗时（分钟）（派生字段）
         latestVersion:
           type: integer
           description: 最新版本号（派生字段）
@@ -4951,6 +5012,17 @@ components:
                       type: array
                       items:
                         $ref: '#/components/schemas/TripItem'
+
+    WishlistListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: array
+              description: 下次清单项，按加入时间倒序
+              items:
+                $ref: '#/components/schemas/WishlistItem'
 
     WishlistResponse:
       allOf:

@@ -1,5 +1,6 @@
 package com.scenic.guide.modules.guide.controller;
 
+import com.scenic.guide.common.PageResult;
 import com.scenic.guide.common.Result;
 import com.scenic.guide.modules.guide.dto.PlanChangePreview;
 import com.scenic.guide.modules.guide.dto.PlanChangeRequest;
@@ -11,13 +12,18 @@ import com.scenic.guide.modules.guide.dto.PlanOption;
 import com.scenic.guide.modules.guide.dto.PlanSplitRequest;
 import com.scenic.guide.modules.guide.dto.TripCreateRequest;
 import com.scenic.guide.modules.guide.dto.TripDetail;
+import com.scenic.guide.modules.guide.dto.TripItem;
 import com.scenic.guide.modules.guide.dto.TripSplitResult;
+import com.scenic.guide.modules.guide.dto.WishlistItem;
+import com.scenic.guide.modules.guide.dto.WishlistRequest;
 import com.scenic.guide.modules.guide.entity.Trip;
 import com.scenic.guide.modules.guide.service.CurrentVisitor;
 import com.scenic.guide.modules.guide.service.PlanService;
 import com.scenic.guide.modules.guide.service.SplitService;
+import com.scenic.guide.modules.guide.service.WishlistService;
 import com.scenic.guide.modules.guide.service.TripService;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,13 +48,16 @@ public class TripController {
 
     private final SplitService splitService;
 
+    private final WishlistService wishlistService;
+
     private final CurrentVisitor currentVisitor;
 
     public TripController(TripService tripService, PlanService planService, SplitService splitService,
-            CurrentVisitor currentVisitor) {
+            WishlistService wishlistService, CurrentVisitor currentVisitor) {
         this.tripService = tripService;
         this.planService = planService;
         this.splitService = splitService;
+        this.wishlistService = wishlistService;
         this.currentVisitor = currentVisitor;
     }
 
@@ -56,6 +65,26 @@ public class TripController {
     public Result<TripDetail> create(@Valid @RequestBody TripCreateRequest request) {
         Long visitorId = currentVisitor.requireVisitorId();
         return Result.ok(tripService.create(visitorId, request.getEntryId()));
+    }
+
+    /** 我的行程（F12）：本人行程分页 + 版本链摘要。 */
+    @GetMapping("/history")
+    public Result<PageResult<TripItem>> history(@RequestParam(required = false) String state,
+            @RequestParam(defaultValue = "1") int current, @RequestParam(defaultValue = "10") int size) {
+        return Result.ok(tripService.history(currentVisitor.requireVisitorId(), state, current, size));
+    }
+
+    /** 下次清单（跨行程，按游客维度）。 */
+    @GetMapping("/wishlist")
+    public Result<List<WishlistItem>> wishlist() {
+        return Result.ok(wishlistService.list(currentVisitor.requireVisitorId()));
+    }
+
+    /** 从下次清单删除；幂等。 */
+    @DeleteMapping("/wishlist/{poiId}")
+    public Result<Void> removeWishlist(@PathVariable Long poiId) {
+        wishlistService.remove(currentVisitor.requireVisitorId(), poiId);
+        return Result.ok(null);
     }
 
     @GetMapping("/{tripId}")

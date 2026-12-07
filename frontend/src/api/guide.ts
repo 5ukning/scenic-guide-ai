@@ -510,6 +510,49 @@ export function addWishlist(tripId: number, poiId: number) {
   return request.post<WishlistItem>(`/trip/${tripId}/wishlist`, { poiId })
 }
 
+/** api.yaml PageResult。 */
+export interface PageResult<T> {
+  records: T[]
+  total: number
+  current: number
+  size: number
+}
+
+/** api.yaml TripItem（我的行程列表项）。 */
+export interface TripItem {
+  tripId: number
+  visitorId?: number
+  entryPoiId: number
+  entryNodeCode?: string
+  entryName?: string
+  startAt: string
+  endAt?: string | null
+  state: 'ACTIVE' | 'FINISHED' | 'ABANDONED'
+  changeCount?: number
+  decisionCount?: number
+  planCount?: number
+  latestPlanName?: string | null
+  latestVersion?: number | null
+  latestPlanStatus?: string | null
+  latestTotalDistanceM?: number | null
+  latestTotalDurationMin?: number | null
+}
+
+/** 我的行程（分页，仅本人）。 */
+export function getTripHistory(params?: { state?: string; current?: number; size?: number }) {
+  return request.get<PageResult<TripItem>>('/trip/history', { params })
+}
+
+/** 下次清单（跨行程）。 */
+export function getWishlist() {
+  return request.get<WishlistItem[]>('/trip/wishlist')
+}
+
+/** 从下次清单删除（幂等）。 */
+export function removeWishlist(poiId: number) {
+  return request.delete<void>(`/trip/wishlist/${poiId}`)
+}
+
 /** api.yaml WishlistItem。 */
 export interface WishlistItem {
   id: number

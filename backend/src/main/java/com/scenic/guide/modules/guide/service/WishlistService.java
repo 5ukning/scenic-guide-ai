@@ -63,6 +63,18 @@ public class WishlistService {
                 .toList();
     }
 
+    /**
+     * 从清单里删掉一个节点；幂等，删不存在的也当成功。
+     *
+     * <p>清单是"以后想去"的备忘，用户点删除就该直接消失，不该弹"找不到"。</p>
+     */
+    @Transactional
+    public void remove(Long visitorId, Long poiId) {
+        wishlistMapper.delete(new LambdaQueryWrapper<VisitWishlist>()
+                .eq(VisitWishlist::getVisitorId, visitorId)
+                .eq(VisitWishlist::getPoiId, poiId));
+    }
+
     private WishlistItem toItem(VisitWishlist row, Poi poi) {
         WishlistItem item = new WishlistItem();
         item.setId(row.getId());
