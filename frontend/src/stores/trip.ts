@@ -20,7 +20,11 @@ export const useTripStore = defineStore('trip', () => {
   function readTripId(): number | null {
     try {
       const raw = sessionStorage.getItem(TRIP_STORAGE_KEY)
-      return raw ? Number(raw) : null
+      if (!raw) return null
+      // 只认正整数：手改 storage 或旧版本残留的脏值（"abc"、"-1"、"NaN"）一律当没存，
+      // 否则 anchored 会被判成 true，页面直接跳到不存在的行程上。
+      const parsed = Number(raw)
+      return Number.isInteger(parsed) && parsed > 0 ? parsed : null
     } catch {
       return null
     }

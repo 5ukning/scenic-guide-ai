@@ -6,6 +6,7 @@ import { LineChart, ScatterChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { addWishlist, getSummary, type MissedItem, type ProfilePoint, type SummaryData } from '@/api/guide'
+import { stepsCaption, stepsText } from '@/common/display'
 import { showToast } from '@/common/toast'
 
 echarts.use([LineChart, ScatterChart, GridComponent, TooltipComponent, CanvasRenderer])
@@ -192,8 +193,8 @@ defineExpose({ profile: computed<ProfilePoint[]>(() => data.value?.profile ?? []
             <i>总用时</i>
           </div>
           <div class="num">
-            <b>约 {{ stats.steps }}</b>
-            <i>{{ stats.stepsSource === 'ESTIMATE' ? '步数（估算）' : '步数' }}</i>
+            <b>{{ stepsText(stats.steps) }}</b>
+            <i>{{ stepsCaption(stats.stepsSource) }}</i>
           </div>
         </section>
 
