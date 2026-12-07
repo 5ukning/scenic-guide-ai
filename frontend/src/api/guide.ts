@@ -283,6 +283,23 @@ export interface GuidanceAction {
   reason?: string | null
 }
 
+/** api.yaml NoticeItem.actions。 */
+export interface NoticeAction {
+  action: 'CHANGE' | 'RESCHEDULE' | 'HELP' | 'FINISH'
+  label: string
+}
+
+/** api.yaml NoticeItem（顶部提示条）：封闭 > 超时未下撤 > 风险与天气。 */
+export interface NoticeItem {
+  kind: 'CLOSURE' | 'RISK' | 'OVERDUE' | 'OFFLINE'
+  level: 'DANGER' | 'WARN' | 'INFO'
+  title: string
+  detail?: string | null
+  targetCode?: string | null
+  remindAt?: string | null
+  actions: NoticeAction[]
+}
+
 /** api.yaml GuidanceData（行进主屏）。 */
 export interface GuidanceData {
   tripId: number
@@ -291,6 +308,7 @@ export interface GuidanceData {
   nodes: RouteNodeItem[]
   actions: GuidanceAction[]
   retreatAvailable: boolean
+  notices?: NoticeItem[]
 }
 
 /** api.yaml ProgressData.nodeCard（节点卡）。 */
@@ -484,6 +502,25 @@ export interface HelpData {
   police: string
   nearestExit?: HelpExit | null
   note?: string
+}
+
+/** api.yaml RealtimeItem：只含生效中的记录。 */
+export interface RealtimeItem {
+  id: number
+  targetType: 'POI' | 'EDGE' | 'TRAIL' | 'ENTRY'
+  targetCode?: string | null
+  status: 'NORMAL' | 'CLOSED' | 'RISK'
+  title: string
+  detail?: string | null
+  effectiveFrom: string
+  effectiveTo?: string | null
+  operator?: string | null
+  createdAt?: string
+}
+
+/** 生效中的实时状态（封闭 / 风险 / 临时管制）。 */
+export function getRealtimeStatus(params?: { targetType?: string; targetCode?: string }) {
+  return request.get<RealtimeItem[]>('/realtime/status', { params })
 }
 
 /** 求助信息：只给电话与最近下撤点；不传 tripId 时只有电话。 */

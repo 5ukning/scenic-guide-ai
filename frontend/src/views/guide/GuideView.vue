@@ -9,14 +9,18 @@ import {
   type DecisionCard,
   type DecisionOption,
   type GuidanceData,
+  type NoticeAction,
+  type NoticeItem,
   type ProgressData,
   type RouteNodeItem,
   type TripDetail,
 } from '@/api/guide'
+import { readSnapshot, saveSnapshot, SNAPSHOT_KEYS } from '@/common/offline'
 import { showToast } from '@/common/toast'
 import DecisionCardOverlay from './components/DecisionCardOverlay.vue'
 import HelpPanel from './components/HelpPanel.vue'
 import NodeCardOverlay from './components/NodeCardOverlay.vue'
+import RealtimeBanner from './components/RealtimeBanner.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,6 +34,7 @@ const loading = ref(false)
 const pickerOpen = ref(false)
 const tiredOpen = ref(false)
 const helpOpen = ref(false)
+const rescheduleOpen = ref(false)
 const finishOpen = ref(false)
 const finishing = ref(false)
 const checked = ref<ProgressData | null>(null)
@@ -81,6 +86,34 @@ const changeAction = computed(() => data.value?.actions.find((item) => item.acti
 /** 改过线才有「原计划已保留」这条常驻提示。 */
 const hasPreserved = computed(() => (trip.value?.plans.length ?? 0) > 1)
 
+/** 提示条里已经有「超时未下撤」，数据条就不再重复报警。 */
+const hasOverdueNotice = computed(() => (data.value?.notices ?? []).some((item) => item.kind === 'OVERDUE'))
+
+/** 离线标记：接口挂了但有缓存，页面照常显示，只是标一句「离线」。 */
+const offline = ref(false)
+/** 上次已提醒过的 OVERDUE 窗口，避免每轮轮询都弹一次。 */
+let remindedOverdueAt: string | null = null
+/** 首屏只靠提示条告知，不弹浮层——浮层会正好盖住提示条。 */
+let overduePrimed = false
+
+/**
+ * 提示条 = 后端 notices + 本地离线提示。
+ * 离线提示永远排第一：用户得先知道"现在看到的是缓存"。
+ */
+const notices = computed<NoticeItem[]>(() => {
+  const list: NoticeItem[] = []
+  if (offline.value) {
+    list.push({
+      kind: 'OFFLINE',
+      level: 'INFO',
+      title: '当前离线，显示的是上次缓存',
+      detail: '路线、节点与讲解可继续看；打卡与改线要等有信号再操作。',
+      actions: [],
+    })
+  }
+  return [...list, ...(data.value?.notices ?? [])]
+})
+
 /** 主文案只给相对量：剩多少公里、约多少分钟，不用百分比。 */
 const headline = computed(() => {
   if (!bar.value) return '正在读取进度…'
@@ -117,11 +150,40 @@ async function load(silent = false): Promise<void> {
     ])
     data.value = guidance
     trip.value = detail
+    offline.value = false
+    saveSnapshot(SNAPSHOT_KEYS.guidance(tripId), guidance)
+    checkOverdueReminder()
   } catch {
-    // 请求层已统一提示
+    // 拿不到就退回缓存：山上断网是常态，不能一白屏就什么都看不到
+    const cached = readSnapshot<GuidanceData>(SNAPSHOT_KEYS.guidance(tripId))
+    if (cached) {
+      data.value = cached.data
+      offline.value = true
+    } else if (!silent) {
+      offline.value = true
+    }
   } finally {
     loading.value = false
   }
+}
+
+/**
+ * 超时未下撤每 30 分钟提醒一次。
+ *
+ * 首屏不弹：提示条已经把这件事摆在最上面，浮层只会把它盖住。
+ * 之后每跨过一个 30 分钟窗口再弹一次，用来提醒"还停在山上没动"的人。
+ */
+function checkOverdueReminder(): void {
+  const overdue = notices.value.find((item) => item.kind === 'OVERDUE')
+  if (!overdue?.remindAt) return
+  if (!overduePrimed) {
+    overduePrimed = true
+    remindedOverdueAt = overdue.remindAt
+    return
+  }
+  if (overdue.remindAt === remindedOverdueAt) return
+  remindedOverdueAt = overdue.remindAt
+  showToast(overdue.title, 'error', 6000)
 }
 
 async function submitCheckin(node: RouteNodeItem): Promise<void> {
@@ -212,6 +274,26 @@ function tryChange(): void {
 }
 
 /** 「原计划已保留 · 查看对比」：进对比模式，可一键切回。 */
+/** 提示条动作：只做跳转与弹层，不在这里改任何数据。 */
+function onNoticeAction(action: NoticeAction): void {
+  switch (action.action) {
+    case 'CHANGE':
+      openChange()
+      return
+    case 'RESCHEDULE':
+      rescheduleOpen.value = true
+      return
+    case 'HELP':
+      helpOpen.value = true
+      return
+    case 'FINISH':
+      finishOpen.value = true
+      return
+    default:
+      return
+  }
+}
+
 function openCompare(): void {
   const query: Record<string, string> = { compare: '1' }
   if (data.value?.planId) query.planId = String(data.value.planId)
@@ -255,6 +337,9 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="page guide-page">
+    <!-- 顶部提示条：优先级高于数据条，封闭/超时先看到 -->
+    <RealtimeBanner :notices="notices" @act="onNoticeAction" />
+
     <!-- 数据条：长按出「我走不动了」 -->
     <header
       class="data-bar"
@@ -274,7 +359,7 @@ onBeforeUnmount(() => {
         <span class="stat"><b>{{ bar?.currentElevM ? `${Math.round(bar.currentElevM)} m` : '—' }}</b><i>海拔</i></span>
         <span class="stat"><b>{{ bar ? `${bar.totalAscentM} m` : '—' }}</b><i>爬升</i></span>
       </div>
-      <p v-if="data && !data.retreatAvailable" class="retreat-warn">
+      <p v-if="data && !data.retreatAvailable && !hasOverdueNotice" class="retreat-warn">
         已过最晚折返时间，建议就近下撤并联系工作人员
       </p>
       <p v-else-if="etaOverClosing" class="retreat-warn">
@@ -382,6 +467,24 @@ onBeforeUnmount(() => {
         <a class="btn sm" href="tel:075525708918">打景区电话 0755-25708918</a>
         <a class="btn sm danger" href="tel:110">紧急情况拨 110</a>
         <button class="btn sm ghost" type="button" @click="tiredOpen = false">还能走，继续</button>
+      </section>
+    </div>
+
+    <!-- 改期（天气风险时给的两个动作之一） -->
+    <div v-if="rescheduleOpen" class="guide-mask" @click.self="rescheduleOpen = false">
+      <section class="guide-sheet">
+        <header class="sheet-head">
+          <h2>今天先别上山</h2>
+          <button class="close" type="button" @click="rescheduleOpen = false">×</button>
+        </header>
+        <p class="sheet-tip">
+          遇到恶劣天气，最稳的选择是改期。这次行程与方案都会保留，天好了从入口页重新开始即可；
+          已经走过的记录也算数，不影响下次。
+        </p>
+        <p class="sheet-tip">
+          如果已经在山上，请不要按原计划继续往上，改走下撤线并告知同行人。
+        </p>
+        <button class="btn sm ghost" type="button" @click="rescheduleOpen = false">知道了</button>
       </section>
     </div>
 

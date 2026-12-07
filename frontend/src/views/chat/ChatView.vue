@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { showToast } from '@/common'
+import { looksLikeNetworkError } from '@/common/offline'
 import { useAppStore } from '@/stores'
 import {
   askChat,
@@ -136,8 +137,14 @@ async function sendMsg() {
     }
     await loadSessions()
     app.bumpConversations()
-  } catch {
-    messages.value.push({ role: 'ai', text: '网络异常，请稍后重试。' })
+  } catch (error) {
+    // 离线时对话是第一个降级的：说清"暂不可用"和"还能看什么"，别只说网络异常
+    messages.value.push({
+      role: 'ai',
+      text: looksLikeNetworkError(error)
+        ? '现在没有网络，智能问答暂不可用。路线、节点与讲解可以离线查看；打卡与改线请等有信号后再操作。紧急情况请拨景区救援 0755-25708918 或 110。'
+        : '网络异常，请稍后重试。',
+    })
   } finally {
     sending.value = false
     scrollToBottom()

@@ -84,9 +84,11 @@ public class ProgressService {
 
     private final DecisionService decisionService;
 
+    private final RealtimeService realtimeService;
+
     public ProgressService(ProgressMapper progressMapper, PlanMapper planMapper, PlanLegMapper planLegMapper,
             EdgeMapper edgeMapper, CheckinLogMapper checkinLogMapper, PoiMapper poiMapper, TripService tripService,
-            GraphService graphService, DecisionService decisionService) {
+            GraphService graphService, DecisionService decisionService, RealtimeService realtimeService) {
         this.progressMapper = progressMapper;
         this.planMapper = planMapper;
         this.planLegMapper = planLegMapper;
@@ -96,6 +98,7 @@ public class ProgressService {
         this.tripService = tripService;
         this.graphService = graphService;
         this.decisionService = decisionService;
+        this.realtimeService = realtimeService;
     }
 
     /** 节点打卡：推进到目标节点并返回节点卡数据。 */
@@ -219,6 +222,8 @@ public class ProgressService {
         data.setNodes(nodes);
         data.setActions(actions(chain.size(), currentIndex));
         data.setRetreatAvailable(retreatAvailable(trip, chain.get(currentIndex)));
+        // 提示条不参与任何计算，只供顶部展示；封闭已在路网装配时生效（相关方案自然置灰）
+        data.setNotices(realtimeService.notices(trip, plan));
         return data;
     }
 

@@ -25,6 +25,9 @@ public class GuidanceData {
     /** 当前是否仍可下撤 */
     private Boolean retreatAvailable;
 
+    /** 顶部提示条：封闭 > 超时未下撤 > 风险与天气 */
+    private List<NoticeItem> notices;
+
     public Long getTripId() {
         return tripId;
     }
@@ -63,6 +66,14 @@ public class GuidanceData {
 
     public void setActions(List<GuidanceAction> actions) {
         this.actions = actions;
+    }
+
+    public List<NoticeItem> getNotices() {
+        return notices;
+    }
+
+    public void setNotices(List<NoticeItem> notices) {
+        this.notices = notices;
     }
 
     public Boolean getRetreatAvailable() {
