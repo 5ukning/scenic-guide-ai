@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.scenic.guide.common.BusinessException;
 import com.scenic.guide.common.ErrorCode;
 import com.scenic.guide.modules.guide.dto.NodeBrief;
+import com.scenic.guide.modules.guide.dto.PlanChangePreview;
 import com.scenic.guide.modules.guide.dto.PlanChangeRequest;
 import com.scenic.guide.modules.guide.dto.PlanChangeResult;
 import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
@@ -226,11 +227,13 @@ public class PlanService {
         if (plan == null || !plan.getTripId().equals(trip.getId())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "计划不存在");
         }
+        return toDetail(plan, legs(plan.getId()));
+    }
+
+    /** 组装计划详情：预览态传入未落库的 plan / legs，此时 planId 为 null。 */
+    private PlanDetail toDetail(Plan plan, List<PlanLeg> legs) {
         PlanDetail detail = new PlanDetail();
         Map<Long, Poi> pois = graphService.pois();
-        List<PlanLeg> legs = planLegMapper.selectList(new LambdaQueryWrapper<PlanLeg>()
-                .eq(PlanLeg::getPlanId, plan.getId())
-                .orderByAsc(PlanLeg::getSeq));
         detail.setPlanId(plan.getId());
         detail.setTripId(plan.getTripId());
         detail.setVersion(plan.getVersion());
@@ -262,6 +265,50 @@ public class PlanService {
      */
     @Transactional
     public PlanChangeResult change(Trip trip, Long planId, PlanChangeRequest request) {
+        ChangeDraft draft = draft(trip, planId, request);
+        Plan old = draft.old();
+        Plan fresh = draft.plan();
+        planMapper.insert(fresh);
+        for (PlanLeg leg : draft.legs()) {
+            leg.setPlanId(fresh.getId());
+            planLegMapper.insert(leg);
+        }
+
+        old.setStatus("SUPERSEDED");
+        planMapper.updateById(old);
+
+        copyProgress(old, fresh, draft.progress());
+        if (!"SPLIT".equals(draft.reason())) {
+            trip.setChangeCount((trip.getChangeCount() == null ? 0 : trip.getChangeCount()) + 1);
+        }
+        tripService.touch(trip);
+
+        PlanChangeResult result = new PlanChangeResult();
+        result.setPlan(detail(fresh.getId(), trip));
+        result.setDiff(compare(old.getId(), fresh.getId()));
+        return result;
+    }
+
+    /**
+     * 变更预览（V-15 变更确认页）：与 change 走同一套推导，但**一行都不落库**。
+     *
+     * <p>确认页要先给用户看清“改完变成什么样”再让他点确认，
+     * 所以返回的 plan.planId 为 null；diff.toPlanId 也为 null。</p>
+     */
+    public PlanChangePreview previewChange(Trip trip, Long planId, PlanChangeRequest request) {
+        ChangeDraft draft = draft(trip, planId, request);
+        PlanChangePreview preview = new PlanChangePreview();
+        preview.setPlan(toDetail(draft.plan(), draft.legs()));
+        preview.setDiff(compare(draft.old(), legs(draft.old().getId()), draft.plan(), draft.legs()));
+        return preview;
+    }
+
+    /**
+     * 推导候选计划（不落库）：已走段原样搬过来 + 从当前节点到新目标的新段。
+     *
+     * <p>change 与 previewChange 共用，保证“看到的”和“确认后的”完全一致。</p>
+     */
+    private ChangeDraft draft(Trip trip, Long planId, PlanChangeRequest request) {
         if (!"ACTIVE".equals(trip.getState())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "行程已结束，无法变更路线");
         }
@@ -308,24 +355,27 @@ public class PlanService {
         fresh.setEtaAt(now.plusMinutes(path.durationMin()));
         fresh.setLatestRetreatAt(graphService.latestRetreatAt(path, now));
         fresh.setCreatedAt(now);
-        planMapper.insert(fresh);
 
-        copyLegs(old.getId(), fresh.getId(), walked);
-        insertPathLegs(fresh.getId(), path, walked.size(), now);
-
-        old.setStatus("SUPERSEDED");
-        planMapper.updateById(old);
-
-        copyProgress(old, fresh, progress);
-        if (!"SPLIT".equals(reason)) {
-            trip.setChangeCount((trip.getChangeCount() == null ? 0 : trip.getChangeCount()) + 1);
+        List<PlanLeg> legs = new ArrayList<>();
+        int seq = 1;
+        for (PlanLeg leg : walked) {
+            legs.add(cloneLeg(leg, seq++, leg.getArriveAt()));
         }
-        tripService.touch(trip);
-
-        PlanChangeResult result = new PlanChangeResult();
-        result.setPlan(detail(fresh.getId(), trip));
-        result.setDiff(compare(old.getId(), fresh.getId()));
-        return result;
+        int cumulative = 0;
+        for (GraphService.Arc arc : path.arcs()) {
+            PlanLeg leg = new PlanLeg();
+            leg.setSeq(seq++);
+            leg.setFromPoiId(arc.fromId());
+            leg.setToPoiId(arc.toId());
+            leg.setEdgeId(arc.edgeId());
+            leg.setDistanceM(arc.distanceM());
+            leg.setAscentM(arc.ascentM());
+            leg.setDurationMin(arc.durationMin());
+            cumulative += arc.durationMin();
+            leg.setArriveAt(now.plusMinutes(cumulative));
+            legs.add(leg);
+        }
+        return new ChangeDraft(old, fresh, legs, progress, reason);
     }
 
     /** 差异摘要：不传 againstId 时与 based_on_id 比较。 */
@@ -628,38 +678,24 @@ public class PlanService {
     /** 把旧计划的若干段原样搬到新计划（已走段必须保留，总里程才不清零）。 */
     private void copyLegs(Long fromPlanId, Long toPlanId, List<PlanLeg> source) {
         for (PlanLeg leg : source) {
-            PlanLeg copy = new PlanLeg();
+            PlanLeg copy = cloneLeg(leg, leg.getSeq(), leg.getArriveAt());
             copy.setPlanId(toPlanId);
-            copy.setSeq(leg.getSeq());
-            copy.setFromPoiId(leg.getFromPoiId());
-            copy.setToPoiId(leg.getToPoiId());
-            copy.setEdgeId(leg.getEdgeId());
-            copy.setDistanceM(leg.getDistanceM());
-            copy.setAscentM(leg.getAscentM());
-            copy.setDurationMin(leg.getDurationMin());
-            copy.setArriveAt(leg.getArriveAt());
             planLegMapper.insert(copy);
         }
     }
 
-    /** 新段从 offset+1 开始编号，到达时刻从 now 顺推。 */
-    private void insertPathLegs(Long planId, GraphService.Path path, int offset, LocalDateTime startAt) {
-        int seq = offset + 1;
-        int cumulative = 0;
-        for (GraphService.Arc arc : path.arcs()) {
-            PlanLeg leg = new PlanLeg();
-            leg.setPlanId(planId);
-            leg.setSeq(seq++);
-            leg.setFromPoiId(arc.fromId());
-            leg.setToPoiId(arc.toId());
-            leg.setEdgeId(arc.edgeId());
-            leg.setDistanceM(arc.distanceM());
-            leg.setAscentM(arc.ascentM());
-            leg.setDurationMin(arc.durationMin());
-            cumulative += arc.durationMin();
-            leg.setArriveAt(startAt.plusMinutes(cumulative));
-            planLegMapper.insert(leg);
-        }
+    /** 复制一条分段（不落库），供已走段搬到新计划与预览共用。 */
+    private PlanLeg cloneLeg(PlanLeg leg, int seq, LocalDateTime arriveAt) {
+        PlanLeg copy = new PlanLeg();
+        copy.setSeq(seq);
+        copy.setFromPoiId(leg.getFromPoiId());
+        copy.setToPoiId(leg.getToPoiId());
+        copy.setEdgeId(leg.getEdgeId());
+        copy.setDistanceM(leg.getDistanceM());
+        copy.setAscentM(leg.getAscentM());
+        copy.setDurationMin(leg.getDurationMin());
+        copy.setArriveAt(arriveAt);
+        return copy;
     }
 
     /** 新版本沿用当前位置与已走数据，否则成绩单会把走过的路算没。 */
@@ -685,12 +721,17 @@ public class PlanService {
         if (from == null || to == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "计划不存在");
         }
-        List<Long> fromChain = chain(legs(fromId));
-        List<Long> toChain = chain(legs(toId));
+        return compare(from, legs(fromId), to, legs(toId));
+    }
+
+    /** 差异计算主体：新旧分段都由调用方给出，预览态传的是未落库的 legs。 */
+    private PlanDiff compare(Plan from, List<PlanLeg> fromLegs, Plan to, List<PlanLeg> toLegs) {
+        List<Long> fromChain = chain(fromLegs);
+        List<Long> toChain = chain(toLegs);
 
         PlanDiff diff = new PlanDiff();
-        diff.setFromPlanId(fromId);
-        diff.setToPlanId(toId);
+        diff.setFromPlanId(from.getId());
+        diff.setToPlanId(to.getId());
         diff.setDistanceDeltaM(nullToZero(to.getTotalDistanceM()) - nullToZero(from.getTotalDistanceM()));
         diff.setDurationDeltaMin(nullToZero(to.getTotalDurationMin()) - nullToZero(from.getTotalDurationMin()));
         diff.setAscentDeltaM(nullToZero(to.getTotalAscentM()) - nullToZero(from.getTotalAscentM()));
@@ -738,5 +779,11 @@ public class PlanService {
         return Optional.ofNullable(poiMapper.selectOne(new LambdaQueryWrapper<Poi>()
                 .eq(Poi::getNodeCode, code)
                 .last("LIMIT 1")));
+    }
+
+    /**
+     * 一次变更推导的中间结果：old 原计划、plan 候选计划（未落库）、legs 候选分段（未落库）。
+     */
+    private record ChangeDraft(Plan old, Plan plan, List<PlanLeg> legs, Progress progress, String reason) {
     }
 }

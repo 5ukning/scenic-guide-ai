@@ -1359,6 +1359,67 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
+  /api/trip/{tripId}/plans/{planId}/change-preview:
+    get:
+      tags: [trip]
+      summary: 变更预览（只算不落库，供变更确认页看差异与双轨路线）
+      operationId: previewPlanChange
+      description: >-
+        与 change 接口同一套推导：已走段原样保留 + 当前节点到新目标的新段，
+        但**不写库**。返回的 plan.planId 与 diff.toPlanId 均为 null，
+        前端据此渲染「差异摘要 + 双轨路线条」，用户点确认后再调 change。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: path
+          required: true
+          description: 当前生效的计划 ID，对应 plan.id
+          schema:
+            type: integer
+            format: int64
+        - name: targetId
+          in: query
+          required: false
+          description: 新目标节点 ID；不传取原计划目标
+          schema:
+            type: integer
+            format: int64
+        - name: exitId
+          in: query
+          required: false
+          description: 新出口节点 ID；不传沿用原计划出口（空表示原路返回）
+          schema:
+            type: integer
+            format: int64
+        - name: branchPoiId
+          in: query
+          required: false
+          description: 分叉点节点 ID；不传取进度当前节点
+          schema:
+            type: integer
+            format: int64
+        - name: reason
+          in: query
+          required: false
+          description: 变更原因（USER/BODY/WEATHER/CLOSURE/TIME），不传按 USER
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanChangePreviewResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
   /api/trip/{tripId}/plans/{planId}/restore:
     post:
       tags: [trip]
@@ -4689,6 +4750,26 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/PlanDiff'
+
+    PlanChangePreview:
+      type: object
+      description: 变更预览结果（V-15）；只算不落库，plan.planId 与 diff.toPlanId 均为 null。
+      required:
+        - plan
+        - diff
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanDetail'
+        diff:
+          $ref: '#/components/schemas/PlanDiff'
+
+    PlanChangePreviewResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PlanChangePreview'
 
     TripSplitResponse:
       allOf:

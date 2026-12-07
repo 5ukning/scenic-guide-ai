@@ -93,7 +93,7 @@ export interface PlanLegItem {
 
 /** api.yaml PlanDetail。 */
 export interface PlanDetail {
-  planId: number
+  planId: number | null
   tripId: number
   version: number
   status: 'ACTIVE' | 'SUPERSEDED' | 'COMPLETED' | 'ABANDONED'
@@ -187,6 +187,69 @@ export function createPlan(tripId: number, body: { optionKey: string; targetId?:
 /** 计划详情（路线条）。 */
 export function getPlanDetail(tripId: number, planId: number) {
   return request.get<PlanDetail>(`/trip/${tripId}/plans/${planId}`)
+}
+
+/** api.yaml NodeBrief（差异摘要里的节点）。 */
+export interface NodeBrief {
+  poiId: number
+  nodeCode?: string
+  name?: string
+}
+
+/** api.yaml PlanDiff：只描述增减，不含确认动作。 */
+export interface PlanDiff {
+  fromPlanId: number | null
+  toPlanId: number | null
+  distanceDeltaM: number
+  durationDeltaMin: number
+  ascentDeltaM: number
+  droppedNodes: NodeBrief[]
+  keptNodes: NodeBrief[]
+  exitChanged: boolean
+}
+
+/** api.yaml PlanChangeRequest。 */
+export interface PlanChangeBody {
+  targetId?: number
+  exitId?: number | null
+  branchPoiId?: number
+  reason?: string
+}
+
+/** api.yaml PlanChangeResult（确认后落库的新版本）。 */
+export interface PlanChangeResult {
+  plan: PlanDetail
+  diff: PlanDiff
+}
+
+/** api.yaml PlanChangePreview：只算不落库，plan.planId 与 diff.toPlanId 均为 null。 */
+export interface PlanChangePreview {
+  plan: PlanDetail
+  diff: PlanDiff
+}
+
+/** 变更预览（V-15）：先看差异与双轨路线，点确认前不写库。 */
+export function previewChange(tripId: number, planId: number, body: PlanChangeBody) {
+  return request.get<PlanChangePreview>(`/trip/${tripId}/plans/${planId}/change-preview`, {
+    params: body,
+  })
+}
+
+/** 确认变更：派生新版本，旧版本置 SUPERSEDED 但保留，可随时切回。 */
+export function changePlan(tripId: number, planId: number, body: PlanChangeBody) {
+  return request.post<PlanChangeResult>(`/trip/${tripId}/plans/${planId}/change`, body)
+}
+
+/** 版本差异摘要（不传 againstId 时与上一版比较）。 */
+export function getPlanDiff(tripId: number, planId: number, againstId?: number) {
+  return request.get<PlanDiff>(`/trip/${tripId}/plans/${planId}/diff`, {
+    params: againstId ? { againstId } : undefined,
+  })
+}
+
+/** 恢复旧版本：派生新版本，不复活旧记录。 */
+export function restorePlan(tripId: number, planId: number) {
+  return request.post<PlanDetail>(`/trip/${tripId}/plans/${planId}/restore`)
 }
 
 /** api.yaml DataBar（行进页数据条）。 */

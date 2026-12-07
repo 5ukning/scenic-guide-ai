@@ -1,6 +1,7 @@
 package com.scenic.guide.modules.guide.controller;
 
 import com.scenic.guide.common.Result;
+import com.scenic.guide.modules.guide.dto.PlanChangePreview;
 import com.scenic.guide.modules.guide.dto.PlanChangeRequest;
 import com.scenic.guide.modules.guide.dto.PlanChangeResult;
 import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
@@ -86,6 +87,24 @@ public class TripController {
             @RequestParam(required = false) Long againstId) {
         Trip trip = requireTrip(tripId);
         return Result.ok(planService.diff(trip, planId, againstId));
+    }
+
+    /**
+     * 变更预览（V-15）：只算不落库，供确认页先看差异与双轨路线。
+     *
+     * <p>用 GET + query 而不是 POST，避免被当成写操作重试。</p>
+     */
+    @GetMapping("/{tripId}/plans/{planId}/change-preview")
+    public Result<PlanChangePreview> previewChange(@PathVariable Long tripId, @PathVariable Long planId,
+            @RequestParam(required = false) Long targetId, @RequestParam(required = false) Long exitId,
+            @RequestParam(required = false) Long branchPoiId, @RequestParam(required = false) String reason) {
+        Trip trip = requireTrip(tripId);
+        PlanChangeRequest request = new PlanChangeRequest();
+        request.setTargetId(targetId);
+        request.setExitId(exitId);
+        request.setBranchPoiId(branchPoiId);
+        request.setReason(reason);
+        return Result.ok(planService.previewChange(trip, planId, request));
     }
 
     @PostMapping("/{tripId}/plans/{planId}/restore")
