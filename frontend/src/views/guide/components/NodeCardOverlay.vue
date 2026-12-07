@@ -19,10 +19,17 @@ const deepText = ref<string>('')
 const deepLoading = ref(false)
 const detail = ref<PoiDetail | null>(null)
 
+/** 后端缺档统一回「暂未收录」，这里换成带档位前缀的说法，游客才知道缺的是哪一档。 */
+const MISSING_MARK = '暂未收录'
+
+function usable(text: string | null | undefined): string {
+  return text && text !== MISSING_MARK ? text : ''
+}
+
 const shownText = computed(() => {
-  if (level.value === 3) return deepText.value || '深度档暂未收录'
-  if (level.value === 2) return props.card.notePara || '一段话档暂未收录'
-  return props.card.noteLine || '资料中未收录讲解'
+  if (level.value === 3) return usable(deepText.value) || '深度档暂未收录'
+  if (level.value === 2) return usable(props.card.notePara) || '一段话档暂未收录'
+  return usable(props.card.noteLine) || '资料中未收录讲解'
 })
 
 /** 本段用时对比：超过计划即标红，只给分钟不给「+38%」这类假精度。 */
