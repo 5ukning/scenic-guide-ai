@@ -1,4 +1,4 @@
-# Scenic-Guide-AI（景区智能导览客服系统）v1.0.0
+# Scenic-Guide-AI（景区智能导览客服系统）v2.0.0
 
 > 🌐 在线演示：http://120.76.57.143 （Docker Compose 部署，大模型走云端 API）
 >
@@ -7,6 +7,22 @@
 基于知识库的智能问答客服系统，为游客提供讲解问答与个性化路线推荐，并为景区管理员提供知识库维护、FAQ 管理、会话记录与运营统计能力。
 
 项目采用 B/S 架构，前后端分离，大模型支持本地 Ollama 与云端 API（OpenAI 兼容，如智谱 GLM、DeepSeek）双模式，配合本地检索实现知识库问答。
+
+---
+
+## 0. v2.0 变更速览（相对 v1.0）
+
+| 变化 | v1.0 | v2.0 |
+| --- | --- | --- |
+| 产品定位 | 问答客服（路线推荐是配角） | **进山之后的导览**：路线引导为主链路，对话降为副功能 |
+| 是否依赖定位 | — | **完全不依赖**：入口锚定 + 节点打卡 + 图计算，无 GPS 也能用 |
+| 数据模型 | 12 张表（FAQ / 文档 / 会话 / 统计） | +10 张：`poi` `edge` `poi_note` `trip` `plan` `plan_leg` `progress` `checkin_log` `realtime_status` `visit_wishlist` |
+| 种子数据 | 通用 FAQ | **梧桐山实景**：68 节点 / 48 路段 / 71 条三档讲解（核心 20 节点三档齐全） |
+| 接口 | 40 个 operation | 79 个，新增/改造 38 个（见 `doc/v2.0/接口索引.md`） |
+| 页面 | 问答、知识库、统计 | +入口选择、方案、行进页、变更确认、成绩单、分享卡、我的行程、节点/路段/实时状态维护 |
+| 质量 | 手工验证 | 后端 **205** 条单测、前端 **33** 条 vitest、十项验收 **10/10**（见 `doc/09-测试/`） |
+
+v2.0 文档：`doc/v2.0/`（需求摘要 / 设计说明 / 接口索引 / 演示脚本 / 讲解三档校核表）。
 
 ---
 
@@ -288,9 +304,14 @@ mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V2
 # 灌种子（62 条，含演示账号）
 mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
 
-# 增量迁移（会话归档字段、欢迎页配置项，需按文件名顺序执行）
+# 增量迁移（需按编号顺序执行）
 mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202001__conversation_archive.sql
 mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202002__welcome_page_config.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261203001__replace_seed_data_wutongshan.sql
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261207001__guide_core.sql   # v2 导览 9 张表
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261207002__guide_seed.sql        # 68 节点 / 48 路段 / 71 条讲解
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261207003__checkin_log.sql   # 打卡日志
+mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261207004__guide_notes.sql        # 核心 20 节点深度档补档
 
 # 验证
 mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
@@ -392,6 +413,26 @@ mvn spring-boot:run
 
 ---
 
+### 6.8 导览主链路怎么用（v2.0）
+
+起好前后端后，用游客账号走进导览：
+
+| 步骤 | 页面 | 说明 |
+| --- | --- | --- |
+| 1 | `/entry` 入口选择 | 8 个入口，官方 5 个在前；**不需要任何定位授权** |
+| 2 | `/plan` 方案 | 登顶·大梧桐 / 半程·好汉坡广场折返；不可达方案置灰并给原因 |
+| 3 | `/guide/:tripId` 行进页 | 四个数字（已走 / 用时 / 步数 / 剩余）+ 节点条 + 提示条；打卡推进，剩余只减不增 |
+| 4 | 节点卡 / 决策卡 | 一句话 → 展开 → 深度 三档切换；缺档写「暂未收录」 |
+| 5 | `/guide/:tripId/change` 变更确认 | 先看差异摘要与双轨路线，确认后才落库；原计划永久保留可恢复 |
+| 6 | `/summary/:tripId` 成绩单 | 未到顶也结算并标注「未完成」；剖面图实心=打卡过、空心=路过未进 |
+| 7 | `/guide/:tripId/share` 分享卡 | canvas 导出 1280×1560 PNG，不含坐标 |
+| 8 | `/trips` 我的行程 | 版本链、恢复计划、下次清单 |
+
+管理端在侧栏「节点与路段」「实时状态」：改 `closed` 或新增 `CLOSURE` 后，前台 1 分钟内生效
+（写入即失效图缓存）。改完记得把测试用的封闭状态改回 `NORMAL`。
+
+演示话术与 7 步脚本见 `doc/v2.0/演示脚本.md`。
+
 ## 7. 接口与数据约定
 
 - 全组先维护仓库根目录 `api.yaml`，字段、类型、错误码、分页格式统一。
@@ -452,3 +493,43 @@ mvn spring-boot:run
 | 状态同步 | 会话新增/改名/归档/删除后，`stores/app.ts` 的 `conversationsTick` 通知侧栏刷新；`newChatTick` 触发「新建对话」 |
 | 引导页 | 登录、账号登录、欢迎页是全屏引导，不显示侧栏（`App.vue` 按路由名排除） |
 | 顶栏 | 桌面端隐藏各页「返回 / 退出」按钮（导航在侧栏），对话页补 `智能问答` 标题 |
+
+## 9. v2.0 数据与接口补充说明
+
+### 9.1 新增数据表（10 张）
+
+| 表 | 作用 | 关键约束 |
+| --- | --- | --- |
+| `poi` | 68 个节点（入口 / 枢纽 / 山峰 / 路段 / 设施…） | `node_code` 唯一；`elev_m` 可为空（43 个缺高程，不插值） |
+| `edge` | 48 条有向路段 | 权重 `duration_min`；`closed` / `seasonal` / `bidirectional` |
+| `poi_note` | 三档讲解（level 1/2/3） | `source` 非空；缺档不落行，读取时补「暂未收录」 |
+| `trip` | 一次行程 | `state` ACTIVE / FINISHED；`change_count`、`decision_count` |
+| `plan` | 行程的计划版本 | `version` 递增；旧版转 `SUPERSEDED`，不删除 |
+| `plan_leg` | 计划的逐段明细 | 快照当时的 `distance_m` / `duration_min` / `ascent_m` |
+| `progress` | 行进状态（一计划一条） | `checked_codes`、`walked_m` 只增不减、`steps_source` |
+| `checkin_log` | 打卡日志 | 成绩单「计划 vs 实际」逐段用时的唯一来源 |
+| `realtime_status` | 实时封闭 / 风险 | `target_type` POI / EDGE / TRAIL；`effective_from/to` |
+| `visit_wishlist` | 下次清单 | 游客 + 节点唯一（幂等加入） |
+
+### 9.2 迁移脚本顺序（v2 部分）
+
+```
+V20261203001__replace_seed_data_wutongshan.sql    # v1 数据换成梧桐山口径
+V20261207001__guide_core.sql                      # 建导览 9 张表
+V20261207002__guide_seed.sql                      # 68 节点 / 48 路段 / 71 条讲解
+V20261207003__checkin_log.sql                     # 打卡日志表
+V20261207004__guide_notes.sql                     # 核心 20 节点深度档补档
+```
+
+生产（prod profile）走 Flyway，对应文件为 `backend/src/main/resources/db/migration/V5–V9`，启动自动执行；
+dev profile 关闭 Flyway，需按上表手工导入（见 §6.2）。
+
+### 9.3 测试与验收
+
+```bash
+cd backend  && mvn -B test        # 205 条
+cd frontend && npm run test       # 33 条 vitest
+cd frontend && npm run typecheck && npm run lint
+```
+
+十项验收（07 §10）逐条结论见 `doc/09-测试/v2-测试报告.md`，用例步骤见 `doc/09-测试/v2-验收用例.md`。
