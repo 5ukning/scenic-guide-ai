@@ -88,6 +88,14 @@ function logout() {
         </div>
       </div>
 
+      <!-- 手机端没有侧栏，行程与清单从这里进 -->
+      <div v-if="!isAdmin" class="trip-entry">
+        <button class="trip-entry-btn" type="button" @click="router.push('/trips')">
+          <span class="trip-entry-label">我的行程</span>
+          <span class="trip-entry-hint">版本记录 · 下次清单 ›</span>
+        </button>
+      </div>
+
       <div class="section-title">修改密码</div>
       <div class="kb-form-field">
         <label>原密码</label>
@@ -110,3 +118,35 @@ function logout() {
     </div>
   </section>
 </template>
+
+<style scoped>
+/* 手机端没有侧栏，从账号设置进「我的行程」 */
+.trip-entry {
+  margin-bottom: 14px;
+}
+
+.trip-entry-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.trip-entry-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.trip-entry-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+</style>

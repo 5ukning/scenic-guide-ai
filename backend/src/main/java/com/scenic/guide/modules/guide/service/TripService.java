@@ -3,7 +3,9 @@ package com.scenic.guide.modules.guide.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.scenic.guide.common.BusinessException;
 import com.scenic.guide.common.ErrorCode;
+import com.scenic.guide.common.PageResult;
 import com.scenic.guide.modules.guide.dto.TripDetail;
+import com.scenic.guide.modules.guide.dto.TripItem;
 import com.scenic.guide.modules.guide.dto.TripPlanVersion;
 import com.scenic.guide.modules.guide.entity.Plan;
 import com.scenic.guide.modules.guide.entity.Poi;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -71,6 +74,60 @@ public class TripService {
     public TripDetail detail(Long tripId, Long visitorId) {
         Trip trip = requireOwned(tripId, visitorId);
         return detail(trip);
+    }
+
+    /**
+     * 我的行程（F12）：只返回本人行程，按 start_at 倒序，每条带最新版本摘要与版本数。
+     *
+     * <p>不做"全部游客的行程"，也不做"别人的行程"——列表里只应该出现自己的东西。</p>
+     */
+    public PageResult<TripItem> history(Long visitorId, String state, int current, int size) {
+        int page = Math.max(1, current);
+        int pageSize = Math.min(Math.max(1, size), 50);
+        LambdaQueryWrapper<Trip> filter = new LambdaQueryWrapper<Trip>()
+                .eq(Trip::getVisitorId, visitorId)
+                .eq(state != null && !state.isBlank(), Trip::getState, state);
+        Long total = tripMapper.selectCount(filter);
+        List<Trip> rows = tripMapper.selectList(filter
+                .orderByDesc(Trip::getStartAt)
+                .last("LIMIT " + pageSize + " OFFSET " + (long) (page - 1) * pageSize));
+        List<TripItem> items = new ArrayList<>();
+        for (Trip trip : rows) {
+            items.add(summary(trip));
+        }
+        return PageResult.of(items, total == null ? 0 : total, page, pageSize);
+    }
+
+    /** 列表项：行程本体 + 入口名 + 最新版本摘要 + 版本数。 */
+    private TripItem summary(Trip trip) {
+        TripItem item = new TripItem();
+        item.setTripId(trip.getId());
+        item.setVisitorId(trip.getVisitorId());
+        item.setEntryPoiId(trip.getEntryPoiId());
+        Poi entry = poiMapper.selectById(trip.getEntryPoiId());
+        if (entry != null) {
+            item.setEntryNodeCode(entry.getNodeCode());
+            item.setEntryName(entry.getName());
+        }
+        item.setStartAt(trip.getStartAt());
+        item.setEndAt(trip.getEndAt());
+        item.setState(trip.getState());
+        item.setChangeCount(trip.getChangeCount());
+        item.setDecisionCount(trip.getDecisionCount());
+
+        List<Plan> plans = planMapper.selectList(new LambdaQueryWrapper<Plan>()
+                .eq(Plan::getTripId, trip.getId())
+                .orderByDesc(Plan::getVersion));
+        item.setPlanCount(plans.size());
+        if (!plans.isEmpty()) {
+            Plan latest = plans.get(0);
+            item.setLatestPlanName(latest.getName());
+            item.setLatestVersion(latest.getVersion());
+            item.setLatestPlanStatus(latest.getStatus());
+            item.setLatestTotalDistanceM(latest.getTotalDistanceM());
+            item.setLatestTotalDurationMin(latest.getTotalDurationMin());
+        }
+        return item;
     }
 
     /** 校验归属并返回行程；不存在 404、非本人 403。 */

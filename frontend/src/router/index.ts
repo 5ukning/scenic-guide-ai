@@ -77,6 +77,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '成绩单', pageId: 'V-16', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
+    path: '/trips',
+    name: 'guide-trips',
+    component: () => import('@/views/guide/TripHistoryView.vue'),
+    meta: { title: '我的行程', pageId: 'V-18', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
     path: '/route',
     name: 'route',
     component: () => import('@/views/route/RouteListView.vue'),

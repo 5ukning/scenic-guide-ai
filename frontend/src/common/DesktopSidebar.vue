@@ -43,6 +43,11 @@ const visitorNav: NavItem[] = [
     paths: ['M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z', 'M9 4v13', 'M15 6.5v13'],
   },
   {
+    to: '/trips',
+    label: '我的行程',
+    paths: ['M5 4h9l5 5v11H5V4z', 'M14 4v5h5', 'M8.5 13h7', 'M8.5 16.5h4.5'],
+  },
+  {
     to: '/settings',
     label: '账号设置',
     paths: [

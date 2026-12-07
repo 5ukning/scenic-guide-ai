@@ -40,6 +40,21 @@ public class TripItem {
     /** 版本数 */
     private Integer planCount;
 
+    /** 最新版本计划名 */
+    private String latestPlanName;
+
+    /** 最新版本号 */
+    private Integer latestVersion;
+
+    /** 最新版本状态 */
+    private String latestPlanStatus;
+
+    /** 最新版本总里程（米） */
+    private Integer latestTotalDistanceM;
+
+    /** 最新版本总耗时（分钟） */
+    private Integer latestTotalDurationMin;
+
     public Long getTripId() {
         return tripId;
     }
@@ -118,6 +133,46 @@ public class TripItem {
 
     public void setDecisionCount(Integer decisionCount) {
         this.decisionCount = decisionCount;
+    }
+
+    public String getLatestPlanName() {
+        return latestPlanName;
+    }
+
+    public void setLatestPlanName(String latestPlanName) {
+        this.latestPlanName = latestPlanName;
+    }
+
+    public Integer getLatestVersion() {
+        return latestVersion;
+    }
+
+    public void setLatestVersion(Integer latestVersion) {
+        this.latestVersion = latestVersion;
+    }
+
+    public String getLatestPlanStatus() {
+        return latestPlanStatus;
+    }
+
+    public void setLatestPlanStatus(String latestPlanStatus) {
+        this.latestPlanStatus = latestPlanStatus;
+    }
+
+    public Integer getLatestTotalDistanceM() {
+        return latestTotalDistanceM;
+    }
+
+    public void setLatestTotalDistanceM(Integer latestTotalDistanceM) {
+        this.latestTotalDistanceM = latestTotalDistanceM;
+    }
+
+    public Integer getLatestTotalDurationMin() {
+        return latestTotalDurationMin;
+    }
+
+    public void setLatestTotalDurationMin(Integer latestTotalDurationMin) {
+        this.latestTotalDurationMin = latestTotalDurationMin;
     }
 
     public Integer getPlanCount() {
