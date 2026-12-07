@@ -1164,6 +1164,32 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
+  /api/trip/{tripId}:
+    get:
+      tags: [trip]
+      summary: 查询行程详情与版本链
+      operationId: getTripDetail
+      description: >-
+        行程摘要 + 版本链（按 version 升序，旧版本不删除）。刷新行进页后靠它恢复 tripId 对应的
+        入口、状态与所有计划版本；越权访问返回 403。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
   /api/trip/{tripId}/plan-options:
     get:
       tags: [trip]
@@ -4593,6 +4619,14 @@ components:
               $ref: '#/components/schemas/PoiNoteData'
 
     TripCreateResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/TripDetail'
+
+    TripDetailResponse:
       allOf:
         - $ref: '#/components/schemas/Result'
         - type: object
