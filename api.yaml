@@ -1,12 +1,13 @@
 openapi: 3.0.3
 info:
   title: Scenic-Guide-AI 接口契约
-  version: 0.1.0-SNAPSHOT
+  version: 2.0.0-SNAPSHOT
   description: |
     全组唯一接口契约。字段名、类型、错误码、分页格式以本文件为准。
     变更流程：改本文件 -> 群里通知 -> 双端同步改 -> 同一 PR 合并。
     已覆盖 M1~M5 各模块接口；路径已按《功能设计说明书》接口清单对齐，字段依据《数据库设计》表结构与《ER 图说明》，
     字段命名沿用既有 camelCase 风格；原待定细节已定稿，禁止私有扩展字段名。
+    v2.0 追加导览主链路接口，新增 poi / trip / realtime / guide-admin 四组（26 个接口），表结构见 V20261207001__guide_core.sql。
 
 servers:
   - url: http://localhost:8080
@@ -31,6 +32,14 @@ tags:
     description: M5 后台管理
   - name: visitor
     description: 游客侧登录
+  - name: poi
+    description: 节点与入口（只读）
+  - name: trip
+    description: 行程、方案、进度与结算
+  - name: realtime
+    description: 实时状态与求助
+  - name: guide-admin
+    description: 导览内容维护（管理员）
 
 paths:
   /api/knowledge/documents:
@@ -1040,6 +1049,1042 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
+  # ==================== v2.0 导览主链路 ====================
+
+  /api/poi/entries:
+    get:
+      tags: [poi]
+      summary: 查询入口列表（F1 入口锚定）
+      operationId: listPoiEntries
+      description: >-
+        入口只读列表：官方 5 个（entryGroup=OFFICIAL）+ 编外 3 个（entryGroup=EXTRA），按 poi.sort_no 升序。
+        含 transfer / feature / lat,lng / coordStatus；coordStatus=待标定 时 lat、lng 为空，
+        前端不得用坐标承诺定位精度，仅可用于「你可能在这里」候选置顶。
+      parameters:
+        - name: entryGroup
+          in: query
+          required: false
+          description: 入口分组筛选；不传返回官方与编外全部入口
+          schema:
+            type: string
+            enum: [OFFICIAL, EXTRA]
+        - name: area
+          in: query
+          required: false
+          description: 所属景区筛选；不传返回全部
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiEntryListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/poi/{id}:
+    get:
+      tags: [poi]
+      summary: 查询节点详情（基础信息 + 三档讲解 + 前后路段 + 附近设施）
+      operationId: getPoiDetail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 节点 ID，对应 poi.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/poi/{id}/notes:
+    get:
+      tags: [poi]
+      summary: 查询单档或三档讲解
+      operationId: getPoiNotes
+      description: >-
+        level 省略时返回三档；未收录的档位正文为「资料中未收录」，不得编造。
+        讲解正文以 poi_note 为准，与 poi 的 note_line / note_para / note_deep 三列互校。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 节点 ID，对应 poi.id
+          schema:
+            type: integer
+            format: int64
+        - name: level
+          in: query
+          required: false
+          description: 讲解档位，1=一句话 / 2=一段话 / 3=深度；不传返回三档
+          schema:
+            type: integer
+            enum: [1, 2, 3]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiNoteResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip:
+    post:
+      tags: [trip]
+      summary: 创建行程并锚定入口（state=ACTIVE）
+      operationId: createTrip
+      description: >-
+        一次游览对应 trip 一行；entryId 为入口节点 poi.id，全程不变，创建后不接受改入口。
+        游客身份由 Authorization Bearer Token 解析，无需在请求体传入。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripCreateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripCreateResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/plan-options:
+    get:
+      tags: [trip]
+      summary: 查询方案卡（2–3 张，F2 方案选择）
+      operationId: listPlanOptions
+      description: >-
+        按 entryId 生成 2–3 个候选方案：SUMMIT（大梧桐顶 P1）/ HALF（好汉坡广场 H3 或小梧桐 P4）
+        / LEISURE（恩上湿地 Y7，仅 X1 或碧桐道侧线可达）。按 Dijkstra（权重 duration_min）求最短路，
+        累加里程 / 爬升 / 耗时，再按入口人群规则打 suitable 与 risks。
+        不可达或命中生效封闭（真实 status=CLOSED 或 edge.closed=1）时 available=false 并给出 reason，
+        前端置灰但不隐藏。最晚下撤时刻 = 19:00 − 返程耗时 − 30min。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanOptionListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/plans:
+    post:
+      tags: [trip]
+      summary: 按方案卡生成计划 v1（含 legs）
+      operationId: createPlan
+      description: 生成 version=1 的 plan 与 plan_leg；同名方案的后续变更走 change 接口，不修改本版本。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanCreateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanCreateResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/plans/{planId}:
+    get:
+      tags: [trip]
+      summary: 查询计划详情（路线条 + 汇总 + 最晚下撤时刻）
+      operationId: getPlan
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: path
+          required: true
+          description: 计划版本 ID，对应 plan.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/plans/{planId}/change:
+    post:
+      tags: [trip]
+      summary: 变更路线并派生新版本（F5）
+      operationId: changePlan
+      description: >-
+        不修改旧 plan：旧版本置 SUPERSEDED，新建 version = max+1，based_on_id = 旧 id，
+        branch_poi_id = 当前所在节点。同一次调用同时返回新 plan 与 diff 差异摘要；
+        若要「先看差异后确认」，前端先调 diff 接口再调本接口。分队产生的计划不计入 trip.change_count。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: path
+          required: true
+          description: 被变更的旧计划 ID，对应 plan.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanChangeRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanChangeResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/plans/{planId}/diff:
+    get:
+      tags: [trip]
+      summary: 查询版本差异摘要（不含确认动作）
+      operationId: getPlanDiff
+      description: >-
+        对照 againstId 计算：里程 / 耗时 / 爬升增减、放弃节点、保留节点（交集且保留已走段）、出口是否变化。
+        againstId 不传时与 based_on_id（上一版本）比较。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: path
+          required: true
+          description: 新计划 ID，对应 plan.id
+          schema:
+            type: integer
+            format: int64
+        - name: againstId
+          in: query
+          required: false
+          description: 对照的旧计划 ID；不传则取该计划的 based_on_id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDiffResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/plans/{planId}/restore:
+    post:
+      tags: [trip]
+      summary: 恢复旧版本（派生新版本，reason=RESTORE）
+      operationId: restorePlan
+      description: 以 planId 指向的旧版本内容为基础复制为新版本（不复活旧记录），reason=RESTORE；请求体为空。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: path
+          required: true
+          description: 待恢复的旧计划 ID，对应 plan.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDetailResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/split:
+    post:
+      tags: [trip]
+      summary: 分队（两条计划 groupTag=A/B + 汇合时刻，F6）
+      operationId: splitTrip
+      description: 基于当前计划派生两条计划，group_tag 分别 A / B；progress 一 plan 一行，互不干扰。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanSplitRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripSplitResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/guidance:
+    get:
+      tags: [trip]
+      summary: 查询行进主屏数据（数据条 + 竖向路线条 + 操作态，F3）
+      operationId: getGuidance
+      description: >-
+        数据条 = 已走里程 / 已用时 / 步数（约） / 当前海拔 / 累计爬升 / 剩余里程 / 剩余耗时；
+        路线条为按 legs 展开的节点序列，节点状态 DONE / CURRENT / FUTURE。
+        步数默认按里程估算（台阶段 1700 步/km、平路段 1300 步/km，按 surface 加权），一律标注约与口径。
+        分队后须传 planId 指定所看的一支。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: query
+          required: false
+          description: 计划 ID；分队后必传，不传时取当前 ACTIVE 计划
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuidanceResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/progress/checkin:
+    post:
+      tags: [trip]
+      summary: 节点打卡并推进进度（返回节点卡数据）
+      operationId: checkinProgress
+      description: >-
+        只接受当前 plan legs 内的节点，且必须 seq 大于当前 seq；支持跳过中间节点直接报后一节点（一次性补齐中间段）。
+        入参 poiId 与 nodeCode 二选一，同时传以 poiId 为准。walked_m 置为到该节点的累计里程（单调不减）。
+        落到枢纽白名单（H1 / H2 / H3 / H5 / P4）且决策卡计数 < 3 时，额外返回 decisionCard。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckinRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/progress:
+    put:
+      tags: [trip]
+      summary: 手动校正里程与步数（单调不回退）
+      operationId: updateProgress
+      description: >-
+        仅允许前进校正：walkedM 必须大于等于当前已走里程，回退请求返回 PARAM_ERROR(400) 并提示「仅支持前进校正」。
+        steps 覆盖为绝对值，base_steps 由服务端按入园前基数扣除（微信运动口径）。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressUpdateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/decision:
+    get:
+      tags: [trip]
+      summary: 查询决策卡（枢纽主动干预，全程 ≤3 次，F4）
+      operationId: getDecisionCard
+      description: >-
+        枢纽白名单：H1 凤凰台 / H2 蝴蝶谷 / H3 好汉坡广场 / H5 汇合口 / P4 小梧桐。
+        每张卡给「继续 / 折返 / 换线」三选，各带里程、耗时与放弃内容；H3 必须附「最后一次轻松撤退」。
+        风险口径：(19:00 − 现在) < 到出口耗时 + 30min 才报警，否则不提示，data 返回 null。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: query
+          required: false
+          description: 计划 ID；分队后必传
+          schema:
+            type: integer
+            format: int64
+        - name: poiId
+          in: query
+          required: false
+          description: 当前所在节点 ID；不传取 progress.current_poi_id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功；当前不可弹卡时 data 为 null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/finish:
+    post:
+      tags: [trip]
+      summary: 结束行程并置 FINISHED（未登顶也可，F8）
+      operationId: finishTrip
+      description: 写入 trip.end_at，state=FINISHED；plan 置 COMPLETED。不要求目标可达。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinishRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripFinishResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/summary:
+    get:
+      tags: [trip]
+      summary: 查询成绩单（四数字 / 剖面 / 计划vs实际 / 变更 / 遗漏 / 下次推荐）
+      operationId: getTripSummary
+      description: >-
+        四数字：总里程 / 累计爬升 / 总用时 / 步数（约）。剖面点 visited=false 即「路过未进」（空心点）。
+        遗漏 = plan 节点 − checked 节点；下次推荐按完成度与实际用时 / 预计用时比值分档，不按兴趣标签。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/share:
+    get:
+      tags: [trip]
+      summary: 查询分享卡（仅成绩 + 路线形状，无坐标）
+      operationId: getTripShare
+      description: 分享卡只含成绩与归一化路线形状，禁止返回 lat / lng 与节点精确坐标。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/history:
+    get:
+      tags: [trip]
+      summary: 我的行程（分页，含版本链摘要，F12）
+      operationId: listTripHistory
+      description: 仅返回当前登录游客自己的行程，按 start_at 倒序；每条含最新版本摘要与版本数。
+      parameters:
+        - name: state
+          in: query
+          required: false
+          description: 行程状态筛选；不传返回全部
+          schema:
+            type: string
+            enum: [ACTIVE, FINISHED, ABANDONED]
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripHistoryResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/trip/{tripId}/wishlist:
+    post:
+      tags: [trip]
+      summary: 加入下次清单
+      operationId: addWishlist
+      description: 幂等写入 visit_wishlist（visitor_id + poi_id 唯一）；重复加入返回已有记录，不报错。
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: 行程 ID，对应 trip.id，写入 source_trip_id
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WishlistRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/realtime/status:
+    get:
+      tags: [realtime]
+      summary: 查询当前生效的实时状态（封闭 / 天气 / 临时管制）
+      operationId: listRealtimeStatus
+      description: >-
+        只返回生效中的记录：effective_from ≤ 现在 且（effective_to 为空 或 effective_to ≥ 现在）；
+        状态为 NORMAL / CLOSED / RISK。封闭记录同时参与路网装配（相关边不建边）。
+      parameters:
+        - name: targetType
+          in: query
+          required: false
+          description: 对象类型筛选；不传返回全部
+          schema:
+            type: string
+            enum: [POI, EDGE, TRAIL, ENTRY]
+        - name: targetCode
+          in: query
+          required: false
+          description: 对象编号，poi.node_code 或 edge.id 或登山道名
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeStatusListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/help:
+    get:
+      tags: [realtime]
+      summary: 查询求助信息（电话 + 最近下撤点）
+      operationId: getHelp
+      description: >-
+        返回救援电话与 110，以及按当前节点在图上最短下撤路径算出的最近出口（含方向）。
+        不含定位：最近下撤点以 progress 的当前节点为起点计算。
+      parameters:
+        - name: tripId
+          in: query
+          required: false
+          description: 行程 ID；不传则只返回电话与国家应急号码
+          schema:
+            type: integer
+            format: int64
+        - name: planId
+          in: query
+          required: false
+          description: 计划 ID；分队后用于确定当前节点
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/poi:
+    get:
+      tags: [guide-admin]
+      summary: 分页查询节点（管理端）
+      operationId: listAdminPoi
+      description: 管理员维护用，含未启用（DISABLED）节点；支持编号 / 名称关键词模糊匹配。
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          description: 关键词，匹配 node_code 或 name
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: 节点类型筛选
+          schema:
+            $ref: '#/components/schemas/PoiType'
+        - name: status
+          in: query
+          required: false
+          description: 状态筛选；不传返回全部
+          schema:
+            type: string
+            enum: [ENABLED, DISABLED]
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiAdminPageResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    post:
+      tags: [guide-admin]
+      summary: 新增节点（含三档讲解）
+      operationId: createAdminPoi
+      description: node_code 唯一，重复返回 PARAM_ERROR(400)；入口类节点须给 entryGroup，非入口置空。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PoiSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiSaveResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/poi/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 节点 ID，对应 poi.id
+        schema:
+          type: integer
+          format: int64
+    put:
+      tags: [guide-admin]
+      summary: 编辑节点（含三档讲解）
+      operationId: updateAdminPoi
+      description: 只更新传入字段；node_code 允许修改但不得与其他节点重复。写操作后路网缓存失效。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PoiSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiSaveResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [guide-admin]
+      summary: 删除节点
+      operationId: deleteAdminPoi
+      description: 被 edge / plan_leg 引用的节点不得删除，返回 PARAM_ERROR(400)；建议改为 DISABLED。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/edge:
+    get:
+      tags: [guide-admin]
+      summary: 分页查询路段
+      operationId: listAdminEdge
+      description: 按 from/to 节点编号或路段名称筛选；含 closed 与 closeReason。
+      parameters:
+        - name: fromPoiId
+          in: query
+          required: false
+          description: 起点节点 ID 筛选
+          schema:
+            type: integer
+            format: int64
+        - name: toPoiId
+          in: query
+          required: false
+          description: 终点节点 ID 筛选
+          schema:
+            type: integer
+            format: int64
+        - name: keyword
+          in: query
+          required: false
+          description: 关键词，匹配路段名称
+          schema:
+            type: string
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeAdminPageResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    post:
+      tags: [guide-admin]
+      summary: 新增路段
+      operationId: createAdminEdge
+      description: from_poi_id + to_poi_id 唯一，重复返回 PARAM_ERROR(400)；bidirectional=1 时服务层建双向边。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeSaveResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/edge/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 路段 ID，对应 edge.id
+        schema:
+          type: integer
+          format: int64
+    put:
+      tags: [guide-admin]
+      summary: 编辑路段
+      operationId: updateAdminEdge
+      description: 只更新传入字段；写操作后路网缓存失效。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EdgeSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeSaveResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [guide-admin]
+      summary: 删除路段
+      operationId: deleteAdminEdge
+      description: 被 plan_leg 引用的路段不得删除，返回 PARAM_ERROR(400)；临时管制请改用 realtime_status 的 CLOSED。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/realtime:
+    get:
+      tags: [guide-admin]
+      summary: 分页查询实时状态（含已失效记录）
+      operationId: listAdminRealtime
+      description: 管理端返回全部记录（按 effective_from 倒序），不受生效时间窗过滤。
+      parameters:
+        - name: targetType
+          in: query
+          required: false
+          description: 对象类型筛选
+          schema:
+            type: string
+            enum: [POI, EDGE, TRAIL, ENTRY]
+        - name: status
+          in: query
+          required: false
+          description: 状态筛选
+          schema:
+            $ref: '#/components/schemas/RealtimeStatus'
+        - name: current
+          in: query
+          required: false
+          description: 当前页码，从 1 开始
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeAdminPageResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    post:
+      tags: [guide-admin]
+      summary: 新增实时状态（封闭 / 天气 / 临时管制）
+      operationId: createAdminRealtime
+      description: effective_to 为空表示长期有效；写操作后路网缓存失效。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RealtimeSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeSaveResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/admin/realtime/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: 实时状态 ID，对应 realtime_status.id
+        schema:
+          type: integer
+          format: int64
+    put:
+      tags: [guide-admin]
+      summary: 编辑实时状态（可一键改回 NORMAL）
+      operationId: updateAdminRealtime
+      description: 只更新传入字段；status 置 NORMAL 即解除封闭，路网缓存失效。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RealtimeSaveRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeSaveResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [guide-admin]
+      summary: 删除实时状态
+      operationId: deleteAdminRealtime
+      description: 逻辑删除即物理删除记录；写操作后路网缓存失效。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1964,3 +3009,1826 @@ components:
                 type: string
                 enum: [VIEW, EDIT]
                 description: 权限类型，VIEW=可见 / EDIT=可编辑，对应 document_permission.permission
+
+    # ==================== v2.0 导览主链路枚举 ====================
+
+    PoiType:
+      type: string
+      description: 节点类型，对应 poi.type；取值口径见 04-数据口径.md §3，不新增虚构类型。
+      enum: [入口, 枢纽, 山峰, 观景, 水景, 路段, 设施, 交通, 岔口, 地标, 打卡点, 终点]
+
+    CoordStatus:
+      type: string
+      description: 坐标状态，对应 poi.coord_status；待标定 / 待核实 时 lat、lng 为空。
+      enum: [POI, 实测, 待标定, 待核实]
+
+    Confidence:
+      type: string
+      description: 数据置信度，对应 poi.confidence。
+      enum: [高, 中, 低]
+
+    PlanStatus:
+      type: string
+      description: >-
+        计划状态，对应 plan.status。ACTIVE=当前生效；SUPERSEDED=已被新版本取代（旧版永不删除）；
+        COMPLETED=行程结束；ABANDONED=用户放弃。
+      enum: [ACTIVE, SUPERSEDED, COMPLETED, ABANDONED]
+
+    PlanReason:
+      type: string
+      description: >-
+        版本产生原因，对应 plan.reason。USER=用户变更；BODY=体力；WEATHER=天气；
+        CLOSURE=封闭；TIME=时间；SPLIT=分队；RESTORE=恢复旧版。
+      enum: [USER, BODY, WEATHER, CLOSURE, TIME, SPLIT, RESTORE]
+
+    EdgeSurface:
+      type: string
+      description: 路面类型，对应 edge.surface；步数估算按此分档加权。
+      enum: [PAVED, STEP, DIRT, MIXED]
+
+    RealtimeStatus:
+      type: string
+      description: 实时状态值，对应 realtime_status.status；CLOSED 记录的边不参与建图。
+      enum: [NORMAL, CLOSED, RISK]
+
+    NodeStatus:
+      type: string
+      description: 路线条节点状态。DONE=已到达；CURRENT=当前所在；FUTURE=未到达。
+      enum: [DONE, CURRENT, FUTURE]
+
+    StepsSource:
+      type: string
+      description: >-
+        步数口径，对应 progress.steps_source。ESTIMATE=按里程估算（本期默认）；SENSOR=设备传感器；
+        WECHAT=微信运动。返回步数一律标注约，不返回卡路里。
+      enum: [ESTIMATE, SENSOR, WECHAT]
+
+    # ==================== v2.0 节点与入口 ====================
+
+    PoiEntryItem:
+      type: object
+      description: 入口摘要，对应 poi；仅入口类节点（type=入口）。
+      required: [id, nodeCode, name, type, coordStatus]
+      properties:
+        id:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+          description: 节点编号，对应 poi.node_code，如 E1 / X1
+        name:
+          type: string
+          description: 节点名称，对应 poi.name
+        type:
+          $ref: '#/components/schemas/PoiType'
+        entryGroup:
+          type: string
+          nullable: true
+          enum: [OFFICIAL, EXTRA]
+          description: >-
+            入口分组，对应 poi.entry_group。OFFICIAL=官方 5 个 / EXTRA=编外 3 个；
+            非入口为 null，T1 泰山涧起点虽为入口类但 entry_group 为空。
+        area:
+          type: string
+          description: 所属景区，对应 poi.area
+        trail:
+          type: string
+          description: 所属登山道，多值用英文分号分隔，对应 poi.trail
+        elevM:
+          type: number
+          format: float
+          nullable: true
+          description: 海拔（米），未知为 null
+        lat:
+          type: number
+          format: double
+          nullable: true
+          description: 纬度，坐标状态为待标定时为空；不得据此承诺定位精度
+        lng:
+          type: number
+          format: double
+          nullable: true
+          description: 经度，坐标状态为待标定时为空
+        coordStatus:
+          $ref: '#/components/schemas/CoordStatus'
+        confidence:
+          $ref: '#/components/schemas/Confidence'
+        transfer:
+          type: string
+          nullable: true
+          description: 到达方式（入口专用），如 地铁 / 公交 / 自驾
+        feature:
+          type: string
+          nullable: true
+          description: 一句特征，入口选择页展示
+        sortNo:
+          type: integer
+          description: 同类型内排序号，对应 poi.sort_no
+
+    PoiItem:
+      type: object
+      description: 节点摘要，对应 poi（管理端列表与节点详情基础信息共用）。
+      required: [id, nodeCode, name, type]
+      properties:
+        id:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+          description: 节点编号，对应 poi.node_code
+        name:
+          type: string
+          description: 节点名称，对应 poi.name
+        type:
+          $ref: '#/components/schemas/PoiType'
+        trail:
+          type: string
+          nullable: true
+          description: 所属登山道，多值用英文分号分隔
+        area:
+          type: string
+          nullable: true
+          description: 所属景区
+        elevM:
+          type: number
+          format: float
+          nullable: true
+          description: 海拔（米），未知为 null
+        lat:
+          type: number
+          format: double
+          nullable: true
+        lng:
+          type: number
+          format: double
+          nullable: true
+        coordStatus:
+          $ref: '#/components/schemas/CoordStatus'
+        confidence:
+          $ref: '#/components/schemas/Confidence'
+        sourceNote:
+          type: string
+          nullable: true
+          description: 来源说明，对应 poi.source_note
+        entryGroup:
+          type: string
+          nullable: true
+          enum: [OFFICIAL, EXTRA]
+          description: 入口分组，非入口为 null
+        transfer:
+          type: string
+          nullable: true
+          description: 到达方式（入口专用）
+        feature:
+          type: string
+          nullable: true
+          description: 一句特征
+        status:
+          type: string
+          enum: [ENABLED, DISABLED]
+          description: 启用状态，对应 poi.status
+        sortNo:
+          type: integer
+          description: 同类型内排序号
+        updatedAt:
+          type: string
+          format: date-time
+
+    PoiDetail:
+      allOf:
+        - $ref: '#/components/schemas/PoiItem'
+        - type: object
+          properties:
+            noteLine:
+              type: string
+              nullable: true
+              description: 一句话讲解档（≤30 字），对应 poi.note_line
+            notePara:
+              type: string
+              nullable: true
+              description: 一段话讲解档（80–120 字），对应 poi.note_para
+            noteDeep:
+              type: string
+              nullable: true
+              description: 深度讲解档（300 字以上），对应 poi.note_deep
+            notes:
+              type: array
+              description: 三档讲解及来源，按 level 升序；未收录档位正文为「资料中未收录」
+              items:
+                $ref: '#/components/schemas/PoiNoteItem'
+            prevEdge:
+              description: 归属的上一条路段（方向指向本节点的入边），无则为 null
+              allOf:
+                - $ref: '#/components/schemas/EdgeItem'
+            nextEdge:
+              description: 归属的下一条路段（方向背离本节点的出边），无则为 null
+              allOf:
+                - $ref: '#/components/schemas/EdgeItem'
+            facilities:
+              type: array
+              description: 附近设施标记（type=设施 的节点，仅用于讲解与提示，不建图）
+              items:
+                type: object
+                properties:
+                  poiId:
+                    type: integer
+                    format: int64
+                  nodeCode:
+                    type: string
+                  name:
+                    type: string
+                  noteLine:
+                    type: string
+                    nullable: true
+                  distanceM:
+                    type: integer
+                    description: 距本节点的直线或分段里程（米），不可知时为 null
+
+    PoiNoteItem:
+      type: object
+      description: 单档讲解，对应 poi_note。
+      required: [level, text, source]
+      properties:
+        id:
+          type: integer
+          format: int64
+        poiId:
+          type: integer
+          format: int64
+          description: 节点 ID，对应 poi_note.poi_id
+        level:
+          type: integer
+          enum: [1, 2, 3]
+          description: 档位，1=一句话 / 2=一段话 / 3=深度，对应 poi_note.level
+        text:
+          type: string
+          description: 讲解正文，对应 poi_note.text
+        source:
+          type: string
+          description: 来源标注，对应 poi_note.source，如 03-核心节点与打卡点.md
+        createdAt:
+          type: string
+          format: date-time
+
+    PoiNoteData:
+      type: object
+      description: 节点讲解返回体；按 level 过滤时为单档，不传 level 时为三档。
+      required: [poiId, nodeCode, name, notes]
+      properties:
+        poiId:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+        name:
+          type: string
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PoiNoteItem'
+
+    # ==================== v2.0 方案与差异 ====================
+
+    PlanOption:
+      type: object
+      description: 方案卡（F2），2–3 张；不可达或封闭时 available=false 并给出 reason，前端置灰不隐藏。
+      required:
+        - optionKey
+        - name
+        - totalDistanceM
+        - totalDurationMin
+        - totalAscentM
+        - suitable
+        - keyNodes
+        - risks
+        - available
+        - targetId
+        - latestRetreatAt
+      properties:
+        optionKey:
+          type: string
+          enum: [SUMMIT, HALF, LEISURE]
+          description: >-
+            方案键。SUMMIT=登顶（大梧桐顶 P1）；HALF=半程（好汉坡广场 H3 或小梧桐 P4，
+            大梧桐不可达时兜底）；LEISURE=休闲（恩上湿地 Y7，仅 X1 或碧桐道侧线可达）。
+        name:
+          type: string
+          description: 方案名，如 登顶 / 轻松看景 / 玩水，对应 plan.name
+        totalDistanceM:
+          type: integer
+          description: 沿线总里程（米）
+        totalDurationMin:
+          type: integer
+          description: 预计总耗时（分钟，上行口径，Dijkstra 权重）
+        totalAscentM:
+          type: integer
+          description: 累计爬升（米）
+        suitable:
+          type: array
+          description: 适合人群，如 长者 / 幼童 / 体能尚可 / 挑战
+          items:
+            type: string
+        keyNodes:
+          type: array
+          description: 关键节点名称，按途经顺序
+          items:
+            type: string
+        risks:
+          type: array
+          description: 风险提示，如 无公厕 / 陡坡 / 无补给
+          items:
+            type: string
+        available:
+          type: boolean
+          description: 是否可选；命中真实封闭或图上不可达时为 false
+        reason:
+          type: string
+          nullable: true
+          description: 不可选原因，仅 available=false 时返回，如「泰山涧步道封闭」
+        targetId:
+          type: integer
+          format: int64
+          description: 目标节点 ID，对应 plan.target_poi_id
+        exitId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 计划出口节点 ID，空表示原路返回
+        latestRetreatAt:
+          type: string
+          format: date-time
+          description: 最晚下撤时刻 = 19:00 − 返程耗时 − 30 分钟余量
+
+    PlanLegItem:
+      type: object
+      description: 计划分段，对应 plan_leg；路线条按 seq 升序渲染。
+      required: [seq, fromPoiId, fromPoi, fromCode, toPoiId, toPoi, toCode, distanceM, durationMin]
+      properties:
+        seq:
+          type: integer
+          description: 段序号，从 1 开始
+        fromPoiId:
+          type: integer
+          format: int64
+          description: 段起点节点 ID（poi.id），用于 checkin 与节点详情跳转
+        fromPoi:
+          type: string
+          description: 段起点节点名称（poi.name）
+        fromCode:
+          type: string
+          description: 段起点节点编号（poi.node_code）
+        toPoiId:
+          type: integer
+          format: int64
+          description: 段终点节点 ID（poi.id）
+        toPoi:
+          type: string
+          description: 段终点节点名称（poi.name）
+        toCode:
+          type: string
+          description: 段终点节点编号（poi.node_code）
+        distanceM:
+          type: integer
+          description: 分段里程（米）
+        ascentM:
+          type: integer
+          description: 分段爬升（米）
+        durationMin:
+          type: integer
+          description: 分段耗时（分钟，上行口径）
+        arriveAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 预计到达该段终点时刻，对应 plan_leg.arrive_at
+
+    PlanDetail:
+      type: object
+      description: 计划版本详情，对应 plan + plan_leg。
+      required:
+        - planId
+        - tripId
+        - version
+        - status
+        - name
+        - targetId
+        - totalDistanceM
+        - totalAscentM
+        - totalDurationMin
+        - legs
+      properties:
+        planId:
+          type: integer
+          format: int64
+          description: 计划 ID，对应 plan.id
+        tripId:
+          type: integer
+          format: int64
+          description: 所属行程 ID
+        version:
+          type: integer
+          description: 版本号，从 1 递增，对应 plan.version
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+        name:
+          type: string
+          description: 方案名，对应 plan.name
+        reason:
+          $ref: '#/components/schemas/PlanReason'
+        targetId:
+          type: integer
+          format: int64
+          description: 目标节点 ID，对应 plan.target_poi_id
+        exitId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 计划出口节点 ID，空表示原路返回
+        branchPoiId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 分叉点节点 ID，变更时用户所在节点；首版为 null
+        basedOnId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 派生自哪个版本（plan.based_on_id），首版为 null
+        groupTag:
+          type: string
+          nullable: true
+          enum: [A, B]
+          description: 分队标记；未分队为 null
+        meetPoiId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 分队汇合节点 ID
+        meetAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 分队约定汇合时刻
+        totalDistanceM:
+          type: integer
+          description: 总里程（米）
+        totalAscentM:
+          type: integer
+          description: 累计爬升（米）
+        totalDurationMin:
+          type: integer
+          description: 预计总耗时（分钟）
+        plannedStartAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 计划出发时刻
+        etaAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 预计到达目标时刻
+        latestRetreatAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最晚下撤时刻
+        createdAt:
+          type: string
+          format: date-time
+        legs:
+          type: array
+          description: 分段列表，按 seq 升序
+          items:
+            $ref: '#/components/schemas/PlanLegItem'
+
+    NodeBrief:
+      type: object
+      description: 节点简要信息，用于差异摘要中的放弃 / 保留节点。
+      required: [poiId, nodeCode, name]
+      properties:
+        poiId:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+        name:
+          type: string
+
+    PlanDiff:
+      type: object
+      description: 版本差异摘要（F5）；只描述增减，不含确认动作。
+      required:
+        - distanceDeltaM
+        - durationDeltaMin
+        - ascentDeltaM
+        - droppedNodes
+        - keptNodes
+        - exitChanged
+      properties:
+        fromPlanId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 对照的旧计划 ID
+        toPlanId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 新计划 ID
+        distanceDeltaM:
+          type: integer
+          description: 里程增减（米），新 − 旧，负数表示变短
+        durationDeltaMin:
+          type: integer
+          description: 耗时增减（分钟），新 − 旧
+        ascentDeltaM:
+          type: integer
+          description: 爬升增减（米），新 − 旧
+        droppedNodes:
+          type: array
+          description: 放弃节点 = 旧有序集合 − 新有序集合
+          items:
+            $ref: '#/components/schemas/NodeBrief'
+        keptNodes:
+          type: array
+          description: 保留节点 = 新旧交集，且保留已走段
+          items:
+            $ref: '#/components/schemas/NodeBrief'
+        exitChanged:
+          type: boolean
+          description: 出口是否变化（含「原路返回 ↔ 指定出口」的切换）
+
+    # ==================== v2.0 行进与进度 ====================
+
+    DataBar:
+      type: object
+      description: 行进主屏顶部数据条（F3）；步数一律标注约与口径，不返回卡路里。
+      required: [walkedM, elapsedS, steps, stepsSource, approx, remainingM]
+      properties:
+        walkedM:
+          type: integer
+          description: 已走里程（米），对应 progress.walked_m，单调不减
+        elapsedS:
+          type: integer
+          description: 已用时（秒），对应 progress.elapsed_s
+        steps:
+          type: integer
+          description: 步数，对应 progress.steps（已扣除 base_steps）
+        stepsSource:
+          $ref: '#/components/schemas/StepsSource'
+        approx:
+          type: boolean
+          description: 是否为约数；ESTIMATE 口径恒为 true，前端须显示「约」
+        currentElevM:
+          type: number
+          format: float
+          nullable: true
+          description: 当前海拔（米），取当前节点 elev_m，未知为 null
+        totalAscentM:
+          type: integer
+          description: 累计爬升（米），按已走段累加
+        remainingM:
+          type: integer
+          description: 剩余里程（米）
+        remainingMin:
+          type: integer
+          description: 剩余耗时（分钟）
+
+    RouteNodeItem:
+      type: object
+      description: 竖向路线条上的节点。
+      required: [nodeCode, name, status]
+      properties:
+        nodeCode:
+          type: string
+          description: 节点编号
+        name:
+          type: string
+          description: 节点名称
+        elevM:
+          type: number
+          format: float
+          nullable: true
+          description: 海拔（米），未知为 null（剖面图按未知处理，不插值造假）
+        status:
+          $ref: '#/components/schemas/NodeStatus'
+        arriveAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 预计到达时刻；已到达为实际到达时刻
+        distanceFromStartM:
+          type: integer
+          description: 距起点累计里程（米）
+
+    GuidanceData:
+      type: object
+      description: 行进主屏返回体（F3）。
+      required: [tripId, planId, dataBar, nodes, actions, retreatAvailable]
+      properties:
+        tripId:
+          type: integer
+          format: int64
+        planId:
+          type: integer
+          format: int64
+          description: 当前查看的计划 ID
+        dataBar:
+          $ref: '#/components/schemas/DataBar'
+        nodes:
+          type: array
+          description: 路线条节点序列，按 legs 顺序，含当前节点
+          items:
+            $ref: '#/components/schemas/RouteNodeItem'
+        actions:
+          type: array
+          description: 当前可用操作（前端据此显隐按钮）
+          items:
+            type: object
+            required: [action, label, enabled]
+            properties:
+              action:
+                type: string
+                enum: [CHECKIN, CHANGE, DECISION, SPLIT, FINISH, HELP]
+                description: 操作标识；CHECKIN=打卡 / CHANGE=变更路线 / DECISION=查看决策卡 / SPLIT=分队 / FINISH=结束 / HELP=求助
+              label:
+                type: string
+                description: 按钮文案
+              enabled:
+                type: boolean
+                description: 是否可点（不可点仍展示，附原因）
+              reason:
+                type: string
+                nullable: true
+                description: 不可点原因
+        retreatAvailable:
+          type: boolean
+          description: 当前是否仍可下撤（(19:00 − 现在) ≥ 到出口耗时 + 30min）
+
+    ProgressData:
+      type: object
+      description: 进度推进 / 校正返回体，含节点卡数据（三档讲解 + 本段用时对比）。
+      required: [planId, currentNodeCode, walkedM, elapsedS, steps, stepsSource]
+      properties:
+        planId:
+          type: integer
+          format: int64
+        currentPoiId:
+          type: integer
+          format: int64
+          description: 当前所在节点 ID，对应 progress.current_poi_id
+        currentNodeCode:
+          type: string
+          description: 当前节点编号
+        currentNodeName:
+          type: string
+          description: 当前节点名称
+        checkedCodes:
+          type: array
+          description: 已到达节点编号（progress.checked_codes 拆分为数组）
+          items:
+            type: string
+        walkedM:
+          type: integer
+          description: 已走里程（米）
+        elapsedS:
+          type: integer
+          description: 已用时（秒）
+        steps:
+          type: integer
+          description: 步数
+        stepsSource:
+          $ref: '#/components/schemas/StepsSource'
+        updatedAt:
+          type: string
+          format: date-time
+        nodeCard:
+          type: object
+          description: 节点卡数据；仅 checkin 返回，手动校正时为 null
+          nullable: true
+          properties:
+            nodeCode:
+              type: string
+            name:
+              type: string
+            elevM:
+              type: number
+              format: float
+              nullable: true
+            noteLine:
+              type: string
+              nullable: true
+            notePara:
+              type: string
+              nullable: true
+            noteDeep:
+              type: string
+              nullable: true
+            plannedSegmentMin:
+              type: integer
+              description: 本段计划耗时（分钟，取 plan_leg.duration_min）
+            actualSegmentMin:
+              type: integer
+              description: 本段实际耗时（分钟），超过计划即标红
+
+    # ==================== v2.0 决策卡 ====================
+
+    DecisionCard:
+      type: object
+      description: 决策卡（F4）；单次游览最多 3 张，只在枢纽白名单节点弹出。
+      required:
+        - poiId
+        - nodeCode
+        - title
+        - reason
+        - options
+        - latestRetreatAt
+      properties:
+        poiId:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+          description: 枢纽节点编号，如 H1 / H2 / H3 / H5 / P4
+        title:
+          type: string
+          description: 卡标题，如「最后一次轻松撤退」
+        reason:
+          type: string
+          description: 弹卡原因（体力 / 时间 / 天气 / 封闭）
+        options:
+          type: array
+          description: 三选一：继续 / 折返 / 换线
+          items:
+            type: object
+            required: [action, label]
+            properties:
+              action:
+                type: string
+                enum: [CONTINUE, BACK, CHANGE]
+                description: 动作。CONTINUE=继续；BACK=折返下撤；CHANGE=换线
+              label:
+                type: string
+                description: 选项文案
+              distanceM:
+                type: integer
+                description: 该选项后续里程（米）
+              durationMin:
+                type: integer
+                description: 该选项预计耗时（分钟）
+              giveUp:
+                type: string
+                description: 放弃内容，如「放弃登顶，放弃 P1 / P2 两个打卡点」
+              targetId:
+                type: integer
+                format: int64
+                nullable: true
+                description: CHANGE 选项的目标节点 ID
+        latestRetreatAt:
+          type: string
+          format: date-time
+          description: 本节点最晚下撤时刻
+        remainingBeforeWarnMin:
+          type: integer
+          description: >-
+            距必须下撤还剩多少分钟 = (latestRetreatAt − 现在)；小于 30 时前端高亮报警
+
+    # ==================== v2.0 结算与分享 ====================
+
+    SummaryStat:
+      type: object
+      description: 成绩单四数字。
+      required: [totalDistanceM, totalAscentM, totalElapsedS, steps, stepsSource]
+      properties:
+        totalDistanceM:
+          type: integer
+          description: 总里程（米）
+        totalAscentM:
+          type: integer
+          description: 累计爬升（米）
+        totalElapsedS:
+          type: integer
+          description: 总用时（秒）
+        steps:
+          type: integer
+          description: 步数（约）
+        stepsSource:
+          $ref: '#/components/schemas/StepsSource'
+
+    ProfilePoint:
+      type: object
+      description: 剖面图点；visited=false 即「路过未进」，前端画空心点。
+      required: [nodeCode, name, cumDistanceM, visited]
+      properties:
+        nodeCode:
+          type: string
+        name:
+          type: string
+        elevM:
+          type: number
+          format: float
+          nullable: true
+          description: 海拔（米），未知为 null
+        cumDistanceM:
+          type: integer
+          description: 距起点累计里程（米）
+        visited:
+          type: boolean
+          description: 是否实际到达（checked_codes 命中）
+        segmentMinutes:
+          type: integer
+          description: 到本节点这一段实际用时（分钟）
+
+    LegCompareItem:
+      type: object
+      description: 计划 vs 实际，逐段对比；over=true 时标红。
+      required: [seq, fromName, toName, plannedMin, actualMin]
+      properties:
+        seq:
+          type: integer
+          description: 段序号，对应 plan_leg.seq
+        fromName:
+          type: string
+        toName:
+          type: string
+        plannedMin:
+          type: integer
+          description: 计划耗时（分钟）
+        actualMin:
+          type: integer
+          description: 实际耗时（分钟）；未走到的段为 null
+          nullable: true
+        over:
+          type: boolean
+          description: 实际是否超过计划
+
+    PlanChangeItem:
+      type: object
+      description: 变更记录（成绩单中的版本链摘要）。
+      required: [version, reason, createdAt]
+      properties:
+        version:
+          type: integer
+          description: 版本号
+        reason:
+          $ref: '#/components/schemas/PlanReason'
+        name:
+          type: string
+          description: 版本方案名
+        createdAt:
+          type: string
+          format: date-time
+
+    MissedItem:
+      type: object
+      description: 遗漏节点 = plan 节点 − checked 节点，附「加入下次清单」入口。
+      required: [poiId, nodeCode, name]
+      properties:
+        poiId:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+        name:
+          type: string
+        oneLine:
+          type: string
+          nullable: true
+          description: 一句话讲解，对应 poi.note_line，用于说明「为什么值得再来」
+
+    SummaryData:
+      type: object
+      description: 成绩单（F8）。
+      required: [tripId, completed, stats, profile, legCompare, changes, missed, nextSuggestion, dataNote]
+      properties:
+        tripId:
+          type: integer
+          format: int64
+        completed:
+          type: boolean
+          description: 是否达成计划目标（登顶或到达 target；未登顶也可结束行程）
+        stats:
+          $ref: '#/components/schemas/SummaryStat'
+        profile:
+          type: array
+          description: 剖面点，按 cumDistanceM 升序
+          items:
+            $ref: '#/components/schemas/ProfilePoint'
+        legCompare:
+          type: array
+          description: 计划 vs 实际，按 seq 升序
+          items:
+            $ref: '#/components/schemas/LegCompareItem'
+        changes:
+          type: array
+          description: 变更记录，按 version 升序
+          items:
+            $ref: '#/components/schemas/PlanChangeItem'
+        missed:
+          type: array
+          description: 遗漏节点，可为空数组
+          items:
+            $ref: '#/components/schemas/MissedItem'
+        nextSuggestion:
+          type: string
+          description: 下次推荐，按完成度与实际 / 预计用时比值分档，不按兴趣标签
+        dataNote:
+          type: string
+          description: 数据口径说明，如「步数为按里程估算的约数，非传感器实测」
+
+    ShareData:
+      type: object
+      description: 分享卡；仅成绩与归一化路线形状，禁止返回 lat / lng 或节点精确坐标。
+      required: [tripId, title, completed, stats]
+      properties:
+        tripId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: 分享卡标题，如「梧桐山 · 登顶成功」
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+          nullable: true
+        completed:
+          type: boolean
+        stats:
+          $ref: '#/components/schemas/SummaryStat'
+        nodeCount:
+          type: integer
+          description: 到达节点数
+        routeShape:
+          type: array
+          description: 归一化路线形状点（0–100 的相对坐标），仅用于画线，不含真实经纬度
+          items:
+            type: object
+            required: [x, y]
+            properties:
+              x:
+                type: number
+                format: float
+                description: 相对横坐标，0–100
+              y:
+                type: number
+                format: float
+                description: 相对纵坐标，0–100（海拔归一化）
+        dataNote:
+          type: string
+          description: 口径说明，如「里程与爬升为图上推算值」
+
+    # ==================== v2.0 行程与实时 ====================
+
+    TripItem:
+      type: object
+      description: 行程摘要（我的行程列表项），对应 trip + 最新版本摘要。
+      required: [tripId, entryPoiId, startAt, state]
+      properties:
+        tripId:
+          type: integer
+          format: int64
+          description: 行程 ID，对应 trip.id
+        visitorId:
+          type: integer
+          format: int64
+          description: 游客 ID，对应 trip.visitor_id
+        entryPoiId:
+          type: integer
+          format: int64
+          description: 锚定入口节点 ID，对应 trip.entry_poi_id，全程不变
+        entryNodeCode:
+          type: string
+          description: 入口节点编号
+        entryName:
+          type: string
+          description: 入口节点名称
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+          nullable: true
+        state:
+          type: string
+          enum: [ACTIVE, FINISHED, ABANDONED]
+          description: 行程状态，对应 trip.state
+        changeCount:
+          type: integer
+          description: 路线变更次数（分队不计入），对应 trip.change_count
+        decisionCount:
+          type: integer
+          description: 已弹出决策卡次数（全程 ≤3），对应 trip.decision_count
+        planCount:
+          type: integer
+          description: 版本数（派生字段）
+        latestVersion:
+          type: integer
+          description: 最新版本号（派生字段）
+        latestPlanName:
+          type: string
+          description: 最新版本方案名（派生字段）
+        totalDistanceM:
+          type: integer
+          description: 最新版本计划总里程（米）
+        totalAscentM:
+          type: integer
+          description: 最新版本计划累计爬升（米）
+        updatedAt:
+          type: string
+          format: date-time
+
+    TripPlanVersion:
+      type: object
+      description: 版本链中的单个版本摘要（我的行程版本链）。
+      required: [planId, version, status]
+      properties:
+        planId:
+          type: integer
+          format: int64
+        version:
+          type: integer
+        basedOnId:
+          type: integer
+          format: int64
+          nullable: true
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+        reason:
+          $ref: '#/components/schemas/PlanReason'
+        groupTag:
+          type: string
+          nullable: true
+          enum: [A, B]
+        totalDistanceM:
+          type: integer
+        totalAscentM:
+          type: integer
+        totalDurationMin:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    TripDetail:
+      allOf:
+        - $ref: '#/components/schemas/TripItem'
+        - type: object
+          properties:
+            plans:
+              type: array
+              description: 版本链，按 version 升序；旧版本永不删除
+              items:
+                $ref: '#/components/schemas/TripPlanVersion'
+
+    RealtimeItem:
+      type: object
+      description: 实时状态（封闭 / 天气 / 临时管制），对应 realtime_status。
+      required: [id, targetType, status, title, effectiveFrom]
+      properties:
+        id:
+          type: integer
+          format: int64
+        targetType:
+          type: string
+          enum: [POI, EDGE, TRAIL, ENTRY]
+          description: 对象类型，对应 realtime_status.target_type
+        targetCode:
+          type: string
+          nullable: true
+          description: 对象编号：poi.node_code 或 edge.id 或登山道名
+        status:
+          $ref: '#/components/schemas/RealtimeStatus'
+        title:
+          type: string
+          description: 提示标题，如「泰山涧步道封闭」
+        detail:
+          type: string
+          nullable: true
+          description: 说明与依据
+        effectiveFrom:
+          type: string
+          format: date-time
+          description: 生效开始
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+          description: 生效结束，空表示长期
+        operator:
+          type: string
+          nullable: true
+          description: 录入人
+        createdAt:
+          type: string
+          format: date-time
+
+    HelpData:
+      type: object
+      description: 求助信息；不含定位，最近下撤点按当前节点在图上的最短路径计算。
+      required: [hotline, police]
+      properties:
+        hotline:
+          type: string
+          description: 景区救援电话，固定 0755-25708918
+          example: 0755-25708918
+        police:
+          type: string
+          description: 报警电话，固定 110
+          example: '110'
+        nearestExit:
+          type: object
+          nullable: true
+          description: 最近下撤点；未传 tripId / 无进度时为 null
+          required: [poiId, nodeCode, name, distanceM, durationMin, direction]
+          properties:
+            poiId:
+              type: integer
+              format: int64
+            nodeCode:
+              type: string
+            name:
+              type: string
+            distanceM:
+              type: integer
+              description: 到下撤点的最短距离（米）
+            durationMin:
+              type: integer
+              description: 到下撤点的预计耗时（分钟，下行按 0.85 折算）
+            direction:
+              type: string
+              description: 行进方向描述，如「沿原路折返，向 E1 方向」
+        note:
+          type: string
+          description: 提示文案，如「无信号时以现场公告与工作人员指引为准」
+
+    WishlistItem:
+      type: object
+      description: 下次清单项，对应 visit_wishlist。
+      required: [id, poiId, nodeCode, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        poiId:
+          type: integer
+          format: int64
+        nodeCode:
+          type: string
+        name:
+          type: string
+        oneLine:
+          type: string
+          nullable: true
+          description: 一句话讲解，对应 poi.note_line
+        sourceTripId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 来源行程 ID，对应 visit_wishlist.source_trip_id
+        createdAt:
+          type: string
+          format: date-time
+
+    # ==================== v2.0 请求体 ====================
+
+    TripCreateRequest:
+      type: object
+      description: 创建行程；入口一经锚定全程不变。
+      required: [entryId]
+      properties:
+        entryId:
+          type: integer
+          format: int64
+          description: 入口节点 ID，对应 poi.id，须为 type=入口 的启用节点
+
+    PlanCreateRequest:
+      type: object
+      description: 按方案卡生成计划 v1。
+      required: [optionKey]
+      properties:
+        optionKey:
+          type: string
+          enum: [SUMMIT, HALF, LEISURE]
+          description: 方案键，取自 plan-options 返回
+        targetId:
+          type: integer
+          format: int64
+          description: 目标节点 ID；不传取该方案默认目标
+        exitId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 计划出口节点 ID；不传表示原路返回
+
+    PlanChangeRequest:
+      type: object
+      description: 变更路线，派生新版本；旧版本置 SUPERSEDED 但不修改。
+      required: [reason]
+      properties:
+        targetId:
+          type: integer
+          format: int64
+          description: 新目标节点 ID；不改目标时传原值或不传
+        exitId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 新计划出口节点 ID；空表示原路返回
+        branchPoiId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 分叉点节点 ID，缺省取 progress 当前节点
+        reason:
+          $ref: '#/components/schemas/PlanReason'
+          description: 变更原因；分队请走 split 接口，勿用 SPLIT
+
+    PlanSplitRequest:
+      type: object
+      description: 分队，生成 groupTag=A/B 两条计划。
+      required: [targetA, targetB, meetPoiId, meetAt]
+      properties:
+        targetA:
+          type: integer
+          format: int64
+          description: A 队目标节点 ID
+        targetB:
+          type: integer
+          format: int64
+          description: B 队目标节点 ID
+        meetPoiId:
+          type: integer
+          format: int64
+          description: 汇合节点 ID，对应 plan.meet_poi_id
+        meetAt:
+          type: string
+          format: date-time
+          description: 约定汇合时刻，对应 plan.meet_at
+
+    CheckinRequest:
+      type: object
+      description: 节点打卡；poiId 与 nodeCode 二选一，同时传以 poiId 为准。
+      properties:
+        planId:
+          type: integer
+          format: int64
+          description: 计划 ID；分队后必传
+        poiId:
+          type: integer
+          format: int64
+          description: 到达节点 ID
+        nodeCode:
+          type: string
+          description: 到达节点编号，如 H3
+
+    ProgressUpdateRequest:
+      type: object
+      description: 手动校正；仅允许前进（单调不减），回退返回 400。
+      required: [planId]
+      properties:
+        planId:
+          type: integer
+          format: int64
+        walkedM:
+          type: integer
+          description: 校正后的已走里程（米），须 ≥ 当前值
+        steps:
+          type: integer
+          description: 校正后的步数绝对值（含 base_steps，服务端扣除）
+
+    FinishRequest:
+      type: object
+      description: 结束行程；不要求目标可达。
+      required: [planId]
+      properties:
+        planId:
+          type: integer
+          format: int64
+          description: 结束的当前计划 ID
+
+    WishlistRequest:
+      type: object
+      description: 加入下次清单；visitor_id + poi_id 唯一，重复加入幂等。
+      required: [poiId]
+      properties:
+        poiId:
+          type: integer
+          format: int64
+          description: 节点 ID，对应 visit_wishlist.poi_id
+
+    PoiSaveRequest:
+      type: object
+      description: 节点维护请求（含三档讲解），字段与 poi 一一对应。
+      required: [nodeCode, name, type]
+      properties:
+        nodeCode:
+          type: string
+          maxLength: 8
+          description: 节点编号，唯一，如 E1 / H1 / P1
+        name:
+          type: string
+          maxLength: 64
+          description: 节点名称
+        type:
+          $ref: '#/components/schemas/PoiType'
+        trail:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 所属登山道，多值用英文分号分隔
+        area:
+          type: string
+          maxLength: 32
+          nullable: true
+          description: 所属景区
+        elevM:
+          type: number
+          format: float
+          nullable: true
+          description: 海拔（米），未知传 null
+        lat:
+          type: number
+          format: double
+          nullable: true
+          description: 纬度，坐标待标定时为 null
+        lng:
+          type: number
+          format: double
+          nullable: true
+          description: 经度，坐标待标定时为 null
+        coordStatus:
+          $ref: '#/components/schemas/CoordStatus'
+        confidence:
+          $ref: '#/components/schemas/Confidence'
+        entryGroup:
+          type: string
+          nullable: true
+          enum: [OFFICIAL, EXTRA]
+          description: 入口分组；非入口传 null
+        transfer:
+          type: string
+          maxLength: 128
+          nullable: true
+          description: 到达方式（入口专用）
+        feature:
+          type: string
+          maxLength: 128
+          nullable: true
+          description: 一句特征，入口选择页展示
+        noteLine:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 一句话讲解档（≤30 字）
+        notePara:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: 一段话讲解档（80–120 字）
+        noteDeep:
+          type: string
+          nullable: true
+          description: 深度讲解档（300 字以上）
+        sortNo:
+          type: integer
+          description: 同类型内排序号，默认 0
+        status:
+          type: string
+          enum: [ENABLED, DISABLED]
+          description: 启用状态，默认 ENABLED
+
+    EdgeItem:
+      type: object
+      description: 路段，对应 edge；按「段」存，同段可被多条路线复用。
+      required: [id, fromPoiId, toPoiId, distanceM, durationMin]
+      properties:
+        id:
+          type: integer
+          format: int64
+        fromPoiId:
+          type: integer
+          format: int64
+          description: 起点节点 ID，对应 edge.from_poi_id
+        fromCode:
+          type: string
+          description: 起点节点编号（派生）
+        fromName:
+          type: string
+          description: 起点节点名称（派生）
+        toPoiId:
+          type: integer
+          format: int64
+          description: 终点节点 ID，对应 edge.to_poi_id
+        toCode:
+          type: string
+          description: 终点节点编号（派生）
+        toName:
+          type: string
+          description: 终点节点名称（派生）
+        name:
+          type: string
+          nullable: true
+          description: 路段名称，如「好汉坡」
+        distanceM:
+          type: integer
+          description: 分段里程（米）
+        ascentM:
+          type: integer
+          description: 分段累计爬升（米）
+        descentM:
+          type: integer
+          description: 分段累计下降（米）
+        durationMin:
+          type: integer
+          description: 分段耗时（分钟，上行口径；下行按 0.85 折算，服务层计算不落库）
+        surface:
+          $ref: '#/components/schemas/EdgeSurface'
+        difficulty:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: 难度 1–5
+        seasonal:
+          type: boolean
+          description: 是否季节性路段，对应 edge.seasonal(0/1)
+        closed:
+          type: boolean
+          description: 是否封闭，对应 edge.closed(0/1)；封闭边不参与建图
+        closeReason:
+          type: string
+          nullable: true
+          description: 封闭原因
+        bidirectional:
+          type: boolean
+          description: 是否双向可通行，对应 edge.bidirectional(0/1)
+        sourceNote:
+          type: string
+          nullable: true
+          description: 数据来源说明，推算值须注明
+        updatedAt:
+          type: string
+          format: date-time
+
+    EdgeSaveRequest:
+      type: object
+      description: 路段维护请求，字段与 edge 一一对应；from + to 唯一。
+      required: [fromPoiId, toPoiId, distanceM, durationMin]
+      properties:
+        fromPoiId:
+          type: integer
+          format: int64
+          description: 起点节点 ID
+        toPoiId:
+          type: integer
+          format: int64
+          description: 终点节点 ID
+        name:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 路段名称
+        distanceM:
+          type: integer
+          description: 分段里程（米）
+        ascentM:
+          type: integer
+          description: 分段累计爬升（米），默认 0
+        descentM:
+          type: integer
+          description: 分段累计下降（米），默认 0
+        durationMin:
+          type: integer
+          description: 分段耗时（分钟，上行口径）
+        surface:
+          $ref: '#/components/schemas/EdgeSurface'
+        difficulty:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: 难度 1–5，默认 2
+        seasonal:
+          type: boolean
+          description: 是否季节性路段，默认 false
+        closed:
+          type: boolean
+          description: 是否封闭，默认 false
+        closeReason:
+          type: string
+          maxLength: 128
+          nullable: true
+          description: 封闭原因
+        bidirectional:
+          type: boolean
+          description: 是否双向可通行，默认 true
+
+    RealtimeSaveRequest:
+      type: object
+      description: 实时状态维护请求，字段与 realtime_status 一一对应。
+      required: [targetType, status, title, effectiveFrom]
+      properties:
+        targetType:
+          type: string
+          enum: [POI, EDGE, TRAIL, ENTRY]
+          description: 对象类型
+        targetCode:
+          type: string
+          maxLength: 16
+          nullable: true
+          description: 对象编号：poi.node_code 或 edge.id 或登山道名
+        status:
+          $ref: '#/components/schemas/RealtimeStatus'
+        title:
+          type: string
+          maxLength: 64
+          description: 提示标题
+        detail:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: 说明与依据
+        effectiveFrom:
+          type: string
+          format: date-time
+          description: 生效开始
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+          description: 生效结束，空表示长期
+
+    # ==================== v2.0 响应包装（Result<T> / PageResult<T>） ====================
+
+    PoiEntryListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: array
+              description: 入口列表，按 sort_no 升序
+              items:
+                $ref: '#/components/schemas/PoiEntryItem'
+
+    PoiDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PoiDetail'
+
+    PoiNoteResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PoiNoteData'
+
+    TripCreateResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/TripDetail'
+
+    PlanOptionListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: array
+              description: 2–3 张方案卡；不可选方案仍返回，available=false
+              items:
+                $ref: '#/components/schemas/PlanOption'
+
+    PlanCreateResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PlanDetail'
+
+    PlanDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PlanDetail'
+
+    PlanChangeResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [plan, diff]
+              properties:
+                plan:
+                  $ref: '#/components/schemas/PlanDetail'
+                diff:
+                  $ref: '#/components/schemas/PlanDiff'
+
+    PlanDiffResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PlanDiff'
+
+    TripSplitResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [plans]
+              properties:
+                plans:
+                  type: array
+                  description: 两条计划，groupTag 分别为 A / B
+                  items:
+                    $ref: '#/components/schemas/PlanDetail'
+                meetPoiId:
+                  type: integer
+                  format: int64
+                  description: 汇合节点 ID
+                meetAt:
+                  type: string
+                  format: date-time
+                  description: 约定汇合时刻
+
+    GuidanceResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/GuidanceData'
+
+    ProgressResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ProgressData'
+
+    DecisionResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              description: 决策卡；不满足触发条件（非枢纽 / 已达 3 次 / 风险未达阈值）时为 null
+              allOf:
+                - $ref: '#/components/schemas/DecisionCard'
+
+    TripFinishResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/TripItem'
+
+    SummaryResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/SummaryData'
+
+    ShareResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ShareData'
+
+    TripHistoryResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/TripItem'
+
+    WishlistResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/WishlistItem'
+
+    RealtimeStatusListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: array
+              description: 当前生效的实时状态；无记录为空数组
+              items:
+                $ref: '#/components/schemas/RealtimeItem'
+
+    HelpResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/HelpData'
+
+    PoiAdminPageResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/PoiItem'
+
+    PoiSaveResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PoiItem'
+
+    EdgeAdminPageResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/EdgeItem'
+
+    EdgeSaveResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/EdgeItem'
+
+    RealtimeAdminPageResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/PageResult'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/RealtimeItem'
+
+    RealtimeSaveResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/RealtimeItem'
