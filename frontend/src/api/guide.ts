@@ -55,6 +55,8 @@ export interface PoiDetail {
   notePara?: string | null
   noteDeep?: string | null
   notes: PoiNoteItem[]
+  /** 同处设施（公厕 / 补给 / 停车场），按名称包含关系归属。 */
+  facilities?: { poiId: number; nodeCode: string; name: string; noteLine?: string | null }[]
 }
 
 /** api.yaml PlanOption（方案卡）。 */
@@ -185,4 +187,89 @@ export function createPlan(tripId: number, body: { optionKey: string; targetId?:
 /** 计划详情（路线条）。 */
 export function getPlanDetail(tripId: number, planId: number) {
   return request.get<PlanDetail>(`/trip/${tripId}/plans/${planId}`)
+}
+
+/** api.yaml DataBar（行进页数据条）。 */
+export interface DataBar {
+  walkedM: number
+  elapsedS: number
+  steps: number
+  stepsSource: 'ESTIMATE' | 'SENSOR' | 'WECHAT'
+  approx: boolean
+  currentElevM?: number | null
+  totalAscentM: number
+  remainingM: number
+  remainingMin: number
+}
+
+/** api.yaml RouteNodeItem（路线条节点）。 */
+export interface RouteNodeItem {
+  nodeCode: string
+  name: string
+  elevM?: number | null
+  status: 'DONE' | 'CURRENT' | 'FUTURE'
+  arriveAt?: string | null
+  distanceFromStartM: number
+}
+
+/** api.yaml GuidanceData.actions。 */
+export interface GuidanceAction {
+  action: 'CHECKIN' | 'CHANGE' | 'DECISION' | 'SPLIT' | 'FINISH' | 'HELP'
+  label: string
+  enabled: boolean
+  reason?: string | null
+}
+
+/** api.yaml GuidanceData（行进主屏）。 */
+export interface GuidanceData {
+  tripId: number
+  planId: number
+  dataBar: DataBar
+  nodes: RouteNodeItem[]
+  actions: GuidanceAction[]
+  retreatAvailable: boolean
+}
+
+/** api.yaml ProgressData.nodeCard（节点卡）。 */
+export interface NodeCardData {
+  nodeCode: string
+  name: string
+  elevM?: number | null
+  noteLine?: string | null
+  notePara?: string | null
+  noteDeep?: string | null
+  plannedSegmentMin?: number
+  actualSegmentMin?: number
+}
+
+/** api.yaml ProgressData。 */
+export interface ProgressData {
+  planId: number
+  currentPoiId: number
+  currentNodeCode: string
+  currentNodeName: string
+  checkedCodes: string[]
+  walkedM: number
+  elapsedS: number
+  steps: number
+  stepsSource: string
+  updatedAt?: string
+  nodeCard?: NodeCardData | null
+}
+
+/** 行进主屏数据（不传 planId 时取当前 ACTIVE 计划）。 */
+export function getGuidance(tripId: number, planId?: number) {
+  return request.get<GuidanceData>(`/trip/${tripId}/guidance`, {
+    params: planId ? { planId } : undefined,
+  })
+}
+
+/** 节点打卡，返回节点卡数据。 */
+export function checkin(tripId: number, body: { poiId?: number; nodeCode?: string; planId?: number }) {
+  return request.post<ProgressData>(`/trip/${tripId}/progress/checkin`, body)
+}
+
+/** 手动校正里程与步数（仅允许前进）。 */
+export function updateProgress(tripId: number, body: { planId?: number; walkedM?: number; steps?: number }) {
+  return request.put<ProgressData>(`/trip/${tripId}/progress`, body)
 }
