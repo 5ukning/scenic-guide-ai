@@ -77,6 +77,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '成绩单', pageId: 'V-16', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
+    path: '/guide/:tripId(\\d+)/share',
+    name: 'guide-share',
+    component: () => import('@/views/guide/ShareCardView.vue'),
+    meta: { title: '分享卡', pageId: 'V-17', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
     path: '/trips',
     name: 'guide-trips',
     component: () => import('@/views/guide/TripHistoryView.vue'),

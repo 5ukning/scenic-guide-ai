@@ -20,6 +20,16 @@ public class ChatRequest {
      */
     private String mode;
 
+    /**
+     * 可选：行进页「问一句」带上的行程上下文，用于回答「还有多远」「该不该折返」这类问题。
+     *
+     * <p>行程不属于当前游客时静默忽略，不抛错——对话不该因为上下文取不到就整段不可用。</p>
+     */
+    private Long tripId;
+
+    /** 可选：分队后指明问的是哪一队。 */
+    private Long planId;
+
     public Long getConversationId() {
         return conversationId;
     }
@@ -34,6 +44,22 @@ public class ChatRequest {
 
     public void setQuestion(String question) {
         this.question = question;
+    }
+
+    public Long getTripId() {
+        return tripId;
+    }
+
+    public void setTripId(Long tripId) {
+        this.tripId = tripId;
+    }
+
+    public Long getPlanId() {
+        return planId;
+    }
+
+    public void setPlanId(Long planId) {
+        this.planId = planId;
     }
 
     public String getMode() {

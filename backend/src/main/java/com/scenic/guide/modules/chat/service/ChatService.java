@@ -20,6 +20,7 @@ import com.scenic.guide.modules.chat.mapper.MessageMapper;
 import com.scenic.guide.modules.chat.mapper.SystemConfigMapper;
 import com.scenic.guide.modules.chat.service.llm.LlmGateway;
 import com.scenic.guide.modules.chat.service.llm.LlmResult;
+import com.scenic.guide.modules.guide.service.GuideChatContextService;
 import com.scenic.guide.modules.knowledge.entity.Faq;
 import com.scenic.guide.modules.knowledge.mapper.FaqMapper;
 import org.slf4j.Logger;
@@ -49,6 +50,11 @@ public class ChatService {
 
     /** 契约约定：无命中固定文案。 */
     private static final String NO_CONTENT_ANSWER = "知识库中没有相关内容";
+
+    /** 明显的"替我办"说法：模型不可用时用来区分"该给数字"还是"该让他自己点按钮"。 */
+    private static final List<String> ACTION_HINTS = List.of(
+            "改路线", "改道", "换一条", "换条路", "换成", "改从",
+            "结束行程", "帮我结束", "帮我改", "帮我换", "选入口", "换个入口", "帮我打卡", "替我打卡");
 
     /** 契约约定：多轮上下文取最近 6 条消息。 */
     private static final int CONTEXT_MESSAGE_COUNT = 6;
@@ -84,6 +90,11 @@ public class ChatService {
             1. 只依据下方【知识片段】和【历史对话】回答游客问题，不要编造事实。
             2. 回答简洁友好，控制在 200 字以内。
             3. 若知识片段与问题无关，直接回答"知识库中没有相关内容"。
+            4. 你只做解说与建议，不能替游客执行任何操作：不能改路线、不能结束行程、
+               不能替他选入口、不能替他打卡。涉及这些时，回答里说明"请点页面上的对应按钮"，
+               不要用"已经帮你改好了""已为你结束行程"这类表述。
+            5. 若给了【当前行程】，回答"还有多远""来不来得及折返"这类问题时以其中的数字为准，
+               不要另行估算。
             """;
 
     /** 知识库无命中时的寒暄提示词：允许友好回应，但严禁编造景区事实。 */
@@ -94,6 +105,15 @@ public class ChatService {
             3. 回答控制在 100 字以内。
             """;
 
+    /** 行进页「问一句」的提示词：允许用行程上下文里的数字作答，但同样不许代办。 */
+    private static final String GUIDE_PROMPT = """
+            你是深圳梧桐山风景区的智能导览客服，正陪一位已经上山的游客边走边聊。请严格遵守：
+            1. 「还有多远」「还要多久」「来不来得及折返」这类问题，只用【当前行程】里的数字回答，不要另行估算。
+            2. 景区事实（时间、价格、设施开放）没有依据就说暂未收录，不要编。
+            3. 你只做解说与建议，不能替游客改路线、结束行程、选入口或打卡；涉及这些时说明请他自己点页面按钮。
+            4. 回答 80 字以内，语气像同行的向导。
+            """;
+
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
     private final SystemConfigMapper systemConfigMapper;
@@ -101,10 +121,12 @@ public class ChatService {
     private final FaqMapper faqMapper;
     private final LlmGateway llmGateway;
     private final ObjectMapper objectMapper;
+    private final GuideChatContextService guideChatContext;
 
     public ChatService(ConversationMapper conversationMapper, MessageMapper messageMapper,
                        SystemConfigMapper systemConfigMapper, KnowledgeSearchMapper knowledgeSearchMapper,
-                       FaqMapper faqMapper, LlmGateway llmGateway, ObjectMapper objectMapper) {
+                       FaqMapper faqMapper, LlmGateway llmGateway, ObjectMapper objectMapper,
+                       GuideChatContextService guideChatContext) {
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
         this.systemConfigMapper = systemConfigMapper;
@@ -112,6 +134,7 @@ public class ChatService {
         this.faqMapper = faqMapper;
         this.llmGateway = llmGateway;
         this.objectMapper = objectMapper;
+        this.guideChatContext = guideChatContext;
     }
 
     /** 提问并获取带来源标注的回答，对应 api.yaml postChatMessage。 */
@@ -133,19 +156,20 @@ public class ChatService {
             return new ChatAnswerData(conversation.getId(), faqHit.getAnswer(), sources);
         }
 
-        // 2. 知识库检索 top5；无命中时不再直接兜底，改为调大模型走寒暄/引导分支
+        // 行进页带来的行程上下文；取不到时为 null，问答照常进行
+        GuideChatContextService.Context guide =
+                guideChatContext.context(request.getTripId(), request.getPlanId());
+
+        // 2. 知识库检索 top5；无命中时按有没有行程上下文走两个分支
         List<KnowledgeSearchMapper.ChunkHit> hits = knowledgeSearchMapper.searchTop5(question);
         if (hits.isEmpty()) {
-            LlmResult smallTalk = llmGateway.generate(SMALL_TALK_PROMPT, question);
-            String answer = smallTalk.success() ? smallTalk.content() : NO_CONTENT_ANSWER;
-            saveMessage(conversation.getId(), "ASSISTANT", answer, toJson(List.of()), now);
-            touchConversation(conversation, now);
-            return new ChatAnswerData(conversation.getId(), answer, List.of());
+            return answerWithoutKnowledge(conversation, question, guide, now);
         }
 
-        // 3. 拼 prompt（知识片段 + 最近若干条上下文）调大模型
+        // 3. 拼 prompt（知识片段 + 最近若干条上下文 + 当前行程）调大模型
         int contextCount = MODE_DEEP.equals(mode) ? DEEP_CONTEXT_MESSAGE_COUNT : CONTEXT_MESSAGE_COUNT;
-        String prompt = buildPrompt(question, hits, recentMessages(conversation.getId(), contextCount));
+        String prompt = buildPrompt(question, hits, recentMessages(conversation.getId(), contextCount),
+                guide == null ? null : guide.prompt());
         LlmResult result = llmGateway.generate(SYSTEM_PROMPT, prompt);
         List<SourceRef> sources = hits.stream()
                 .map(hit -> new SourceRef(hit.chunkId(), hit.documentTitle(), hit.source(), hit.content()))
@@ -155,6 +179,55 @@ public class ChatService {
         saveMessage(conversation.getId(), "ASSISTANT", result.content(), toJson(answerSources), now);
         touchConversation(conversation, now);
         return new ChatAnswerData(conversation.getId(), result.content(), answerSources);
+    }
+
+    /**
+     * 知识库没命中时的两条路。
+     *
+     * <p>带行程上下文（行进页「问一句」）走导览提示词——"还有多久能到"这类问题本来就不该靠知识库，
+     * 答案在 {@code 【当前行程】} 里。模型不可用时**把页面上的数字原样还给游客**，
+     * 比回一句"知识库中没有相关内容"有用，也不算编造（数字是算出来的）。</p>
+     *
+     * <p>没有上下文（问答页闲聊）仍走寒暄提示词，不做位置相关推断。</p>
+     */
+    private ChatAnswerData answerWithoutKnowledge(Conversation conversation, String question,
+            GuideChatContextService.Context guide, LocalDateTime now) {
+        String answer;
+        if (guide != null) {
+            LlmResult result = llmGateway.generate(GUIDE_PROMPT,
+                    guide.prompt() + "\n【游客问题】\n" + question);
+            if (result.success()) {
+                answer = result.content();
+            } else if (looksLikeActionRequest(question)) {
+                // 模型挂了也要把边界说清：这类动作用户必须自己在页面上确认
+                answer = "改路线、结束行程、选入口这些要你自己在页面上点确认，我不能替你操作。"
+                        + "改路线入口在行进页下方的「改路线」按钮。";
+            } else {
+                answer = "模型一时没响应。按你页面上的数据：" + guide.brief() + "，以页面显示为准。";
+            }
+        } else {
+            LlmResult smallTalk = llmGateway.generate(SMALL_TALK_PROMPT, question);
+            answer = smallTalk.success() ? smallTalk.content() : NO_CONTENT_ANSWER;
+        }
+        saveMessage(conversation.getId(), "ASSISTANT", answer, toJson(List.of()), now);
+        touchConversation(conversation, now);
+        return new ChatAnswerData(conversation.getId(), answer, List.of());
+    }
+
+    /** 问句里是否在要求"替我办"（改路线 / 结束行程 / 选入口 / 打卡）。 */
+    private boolean looksLikeActionRequest(String question) {
+        for (String hint : ACTION_HINTS) {
+            if (question.contains(hint)) {
+                return true;
+            }
+        }
+        boolean wantsMeToDo = question.contains("帮我") || question.contains("替我") || question.contains("给我");
+        if (wantsMeToDo && (question.contains("改") || question.contains("换")
+                || question.contains("结束") || question.contains("打卡") || question.contains("选"))) {
+            return true;
+        }
+        // "结束这次行程吧"这类不带主语的说法：结束 + 行程同现即按代办处理
+        return question.contains("结束") && question.contains("行程");
     }
 
     /** 获取欢迎页文案（欢迎语 / 首次提示 / 免责声明），对应 api.yaml getChatWelcome。 */
@@ -284,7 +357,8 @@ public class ChatService {
         return ordered;
     }
 
-    private String buildPrompt(String question, List<KnowledgeSearchMapper.ChunkHit> hits, List<Message> context) {
+    private String buildPrompt(String question, List<KnowledgeSearchMapper.ChunkHit> hits, List<Message> context,
+            String guideContext) {
         StringBuilder sb = new StringBuilder("【知识片段】\n");
         for (int i = 0; i < hits.size(); i++) {
             KnowledgeSearchMapper.ChunkHit hit = hits.get(i);
@@ -297,6 +371,9 @@ public class ChatService {
                 String role = "VISITOR".equals(message.getRole()) ? "游客" : "客服";
                 sb.append(role).append("：").append(message.getContent()).append('\n');
             }
+        }
+        if (StringUtils.hasText(guideContext)) {
+            sb.append('\n').append(guideContext).append('\n');
         }
         sb.append("\n【游客问题】\n").append(question);
         return sb.toString();

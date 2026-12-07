@@ -24,6 +24,10 @@ export interface ChatRequest {
   question: string
   /** 问答模式：NORMAL 常速 / DEEP 深度讲解 / SEARCH 知识库检索。 */
   mode?: 'NORMAL' | 'DEEP' | 'SEARCH'
+  /** 可选：行进页「问一句」带上当前行程，后端据此注入行程上下文。 */
+  tripId?: number
+  /** 可选：分队后指明问的是哪一队。 */
+  planId?: number
 }
 
 /** 游客端历史会话摘要（GET /api/chat/conversations）。 */

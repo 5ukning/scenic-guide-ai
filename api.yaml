@@ -2320,6 +2320,19 @@ components:
             问答模式，缺省 NORMAL。
             DEEP：深度讲解，多轮上下文窗口由 6 条放宽到 12 条；
             SEARCH：强制知识库检索，跳过 FAQ 直返。
+        tripId:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            可选。行进页「问一句」带上当前行程，后端会额外注入一段行程上下文
+            （当前节点、剩余里程与耗时、目标、是否还能下撤）。
+            行程不属于当前游客时**静默忽略**，不报错——对话不能因为上下文失败而整段挂掉。
+        planId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 可选。分队后有两支并行计划，用 planId 指明问的是哪一队。
 
     ChatResponse:
       allOf:
