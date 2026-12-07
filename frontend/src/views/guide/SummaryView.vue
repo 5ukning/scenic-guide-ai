@@ -269,6 +269,14 @@ defineExpose({ profile: computed<ProfilePoint[]>(() => data.value?.profile ?? []
     </div>
 
     <footer class="sum-foot">
+      <button
+        v-if="data"
+        class="btn primary sm share-btn"
+        type="button"
+        @click="router.push(`/guide/${tripId}/share`)"
+      >
+        生成分享卡
+      </button>
       <p class="data-note">{{ data?.dataNote || '里程来自节点表分段累加；步数为估算约数；用时来自系统时钟。' }}</p>
     </footer>
   </section>
@@ -479,6 +487,10 @@ defineExpose({ profile: computed<ProfilePoint[]>(() => data.value?.profile ?? []
   padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--bg);
+}
+
+.share-btn {
+  margin-bottom: 8px;
 }
 
 .data-note {

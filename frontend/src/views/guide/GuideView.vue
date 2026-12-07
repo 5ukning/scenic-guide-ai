@@ -18,6 +18,7 @@ import {
 import { readSnapshot, saveSnapshot, SNAPSHOT_KEYS } from '@/common/offline'
 import { useTripStore } from '@/stores/trip'
 import { showToast } from '@/common/toast'
+import ChatPanel from './components/ChatPanel.vue'
 import DecisionCardOverlay from './components/DecisionCardOverlay.vue'
 import HelpPanel from './components/HelpPanel.vue'
 import NodeCardOverlay from './components/NodeCardOverlay.vue'
@@ -47,6 +48,7 @@ const pickerOpen = ref(false)
 const tiredOpen = ref(false)
 const helpOpen = ref(false)
 const rescheduleOpen = ref(false)
+const chatOpen = ref(false)
 const finishOpen = ref(false)
 const finishing = ref(false)
 const checked = ref<ProgressData | null>(null)
@@ -267,10 +269,20 @@ function openPicker(): void {
   pickerOpen.value = true
 }
 
+/** 问一句：开半屏面板，不带任何写操作能力。 */
 function askOneQuestion(): void {
-  showToast('问答面板下一版接入，先跳转到问答页')
-  void router.push('/chat')
+  chatOpen.value = true
 }
+
+/** 面板顶部那行上下文：当前位置 + 剩余里程，让用户知道问的是哪一段。 */
+const chatContext = computed(() => {
+  const bar = data.value?.dataBar
+  const current = data.value?.nodes.find((item) => item.status === 'CURRENT')
+  const parts: string[] = []
+  if (current) parts.push(current.name)
+  if (bar) parts.push(`剩 ${fmtKm(bar.remainingM)}`)
+  return parts.length ? `${parts.join(' · ')}（已带上当前行程）` : ''
+})
 
 /** 结束行程：不要求到顶，结算页会标注「未完成」并保留已走数据。 */
 async function confirmFinish(): Promise<void> {
@@ -534,6 +546,15 @@ onBeforeUnmount(() => {
       :next-node-name="nextNode?.name"
       :next-distance-m="nextNode ? Math.max(0, nextNode.distanceFromStartM - checked.walkedM) : undefined"
       @close="closeNodeCard"
+    />
+
+    <ChatPanel
+      v-if="chatOpen && data"
+      :trip-id="tripId"
+      :plan-id="data.planId"
+      :context-line="chatContext"
+      @close="chatOpen = false"
+      @open-change="chatOpen = false; openChange()"
     />
 
     <DecisionCardOverlay v-if="decision" :card="decision" @choose="chooseDecision" @close="closeDecision" />
