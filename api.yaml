@@ -1778,6 +1778,7 @@ paths:
       description: >-
         只返回生效中的记录：effective_from ≤ 现在 且（effective_to 为空 或 effective_to ≥ 现在）；
         状态为 NORMAL / CLOSED / RISK。封闭记录同时参与路网装配（相关边不建边）。
+        行进页顶部提示条见 GuidanceData.notices（含超时未下撤的 30 分钟提醒）。
       parameters:
         - name: targetType
           in: query
@@ -3752,6 +3753,57 @@ components:
         retreatAvailable:
           type: boolean
           description: 当前是否仍可下撤（(19:00 − 现在) ≥ 到出口耗时 + 30min）
+        notices:
+          type: array
+          description: >-
+            顶部提示条，按优先级排列：CLOSURE（封闭）> OVERDUE（超时未下撤）> RISK（风险与天气）。
+            封闭记录在路网装配时已生效，相关方案因此置灰。
+          items:
+            $ref: '#/components/schemas/NoticeItem'
+
+    NoticeItem:
+      type: object
+      description: 顶部提示条（F11）；后端只给 CLOSURE / RISK / OVERDUE，OFFLINE 由前端本地生成。
+      required: [kind, level, title, actions]
+      properties:
+        kind:
+          type: string
+          enum: [CLOSURE, RISK, OVERDUE, OFFLINE]
+          description: CLOSURE 封闭 / RISK 风险与天气 / OVERDUE 超时未下撤 / OFFLINE 离线
+        level:
+          type: string
+          enum: [DANGER, WARN, INFO]
+          description: 视觉等级
+        title:
+          type: string
+          description: 主文案，一句话说清是什么事
+        detail:
+          type: string
+          nullable: true
+          description: 补充说明与依据
+        targetCode:
+          type: string
+          nullable: true
+          description: 相关对象编号（poi.node_code / edge.id / 登山道名），便于高亮路线上的节点
+        remindAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 下次提醒时刻；仅 OVERDUE 有值，每 30 分钟一次
+        actions:
+          type: array
+          description: 提示里的动作按钮，最多 2 个
+          items:
+            type: object
+            required: [action, label]
+            properties:
+              action:
+                type: string
+                enum: [CHANGE, RESCHEDULE, HELP, FINISH]
+                description: CHANGE 改线 / RESCHEDULE 改期 / HELP 求助 / FINISH 结束
+              label:
+                type: string
+                description: 按钮文案
 
     ProgressData:
       type: object

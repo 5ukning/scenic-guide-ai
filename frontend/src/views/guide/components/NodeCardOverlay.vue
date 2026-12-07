@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { getPoiDetail, getPoiNotes, type NodeCardData, type PoiDetail } from '@/api/guide'
+import { readSnapshot, saveSnapshot, SNAPSHOT_KEYS } from '@/common/offline'
 
 const props = defineProps<{
   card: NodeCardData
@@ -37,8 +38,11 @@ async function loadDetail(): Promise<void> {
   if (!props.poiId) return
   try {
     detail.value = await getPoiDetail(props.poiId)
+    // 讲解缓存下来：断网时节点卡仍能显示上次看过的三档文案
+    saveSnapshot(SNAPSHOT_KEYS.poiDetail(props.poiId), detail.value)
   } catch {
-    // 请求层已统一提示
+    const cached = readSnapshot<PoiDetail>(SNAPSHOT_KEYS.poiDetail(props.poiId))
+    if (cached) detail.value = cached.data
   }
 }
 
