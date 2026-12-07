@@ -252,7 +252,7 @@ public class ProgressService {
         List<GuidanceAction> actions = new ArrayList<>();
         boolean canCheckin = currentIndex < nodeCount - 1;
         actions.add(action("CHECKIN", "我到了", canCheckin, canCheckin ? null : "已到终点，可以结束行程"));
-        actions.add(action("CHANGE", "改路线", false, "变更功能开发中"));
+        actions.add(action("CHANGE", "改路线", true, null));
         actions.add(action("FINISH", "结束行程", true, null));
         actions.add(action("HELP", "求助", true, null));
         return actions;

@@ -1,6 +1,7 @@
 package com.scenic.guide.modules.guide.service;
 
 import com.scenic.guide.common.BusinessException;
+import com.scenic.guide.modules.guide.dto.PlanChangeRequest;
 import com.scenic.guide.modules.guide.dto.PlanCreateRequest;
 import com.scenic.guide.modules.guide.dto.PlanDetail;
 import com.scenic.guide.modules.guide.dto.PlanOption;
@@ -41,6 +42,7 @@ class PlanServiceTest {
     private ProgressMapper progressMapper;
     private PoiMapper poiMapper;
     private GraphService graphService;
+    private TripService tripService;
     private PlanService planService;
 
     private final List<Plan> insertedPlans = new ArrayList<>();
@@ -54,7 +56,9 @@ class PlanServiceTest {
         progressMapper = mock(ProgressMapper.class);
         poiMapper = mock(PoiMapper.class);
         graphService = mock(GraphService.class);
-        planService = new PlanService(planMapper, planLegMapper, progressMapper, poiMapper, graphService);
+        tripService = mock(TripService.class);
+        planService = new PlanService(planMapper, planLegMapper, progressMapper, poiMapper, graphService,
+                tripService);
 
         when(planMapper.insert(any(Plan.class))).thenAnswer(invocation -> {
             Plan plan = invocation.getArgument(0);
@@ -232,6 +236,75 @@ class PlanServiceTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> planService.detail(200L, trip(1L)));
 
         assertTrue(ex.getMessage().contains("计划不存在"));
+    }
+
+    @Test
+    void changeRejectsSameTargetAsCurrentNode() {
+        Plan old = new Plan();
+        old.setId(50L);
+        old.setTripId(9L);
+        old.setStatus("ACTIVE");
+        old.setTargetPoiId(5L);
+        when(planMapper.selectById(50L)).thenReturn(old);
+        Progress progress = new Progress();
+        progress.setPlanId(50L);
+        progress.setTripId(9L);
+        progress.setCurrentPoiId(5L);
+        progress.setWalkedM(5780);
+        when(progressMapper.selectOne(any())).thenReturn(progress);
+
+        PlanChangeRequest request = new PlanChangeRequest();
+        request.setTargetId(5L);
+        request.setReason("USER");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> planService.change(trip(1L), 50L, request));
+
+        assertTrue(ex.getMessage().contains("就是当前所在节点"));
+    }
+
+    @Test
+    void changeRejectsSplitReason() {
+        Plan old = new Plan();
+        old.setId(50L);
+        old.setTripId(9L);
+        old.setStatus("ACTIVE");
+        when(planMapper.selectById(50L)).thenReturn(old);
+
+        PlanChangeRequest request = new PlanChangeRequest();
+        request.setReason("SPLIT");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> planService.change(trip(1L), 50L, request));
+
+        assertTrue(ex.getMessage().contains("split"));
+    }
+
+    @Test
+    void diffRejectsVersionWithoutBaseline() {
+        Plan plan = new Plan();
+        plan.setId(51L);
+        plan.setTripId(9L);
+        plan.setBasedOnId(null);
+        when(planMapper.selectById(51L)).thenReturn(plan);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> planService.diff(trip(1L), 51L, null));
+
+        assertTrue(ex.getMessage().contains("没有可对照"));
+    }
+
+    @Test
+    void restoreRejectsCurrentActiveVersion() {
+        Plan active = new Plan();
+        active.setId(52L);
+        active.setTripId(9L);
+        active.setStatus("ACTIVE");
+        when(planMapper.selectById(52L)).thenReturn(active);
+        when(tripService.activePlan(9L)).thenReturn(active);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> planService.restore(trip(1L), 52L));
+
+        assertTrue(ex.getMessage().contains("无需恢复"));
     }
 
     @Test
