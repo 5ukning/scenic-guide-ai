@@ -82,3 +82,39 @@ curl http://localhost:8081/                 # 期望返回前端首页 HTML
 
 - Docker 冒烟只影响「一键演示」这条路径；本地开发路径（§6）与代码质量门（205 后端单测 / 33 前端 vitest / 十项验收 10/10）均已独立通过。
 - 演示若现场没有 Docker，走 §6 本地启动即可，演示脚本不变。
+
+## 五、补充：按用户决定，不执行 Docker，改本地直跑
+
+2026-12-07 22:15 用户明确「不跑 docker 部署，直接跑前后端和数据库」。因此本节替代上文第三、四节，
+Docker 路径保留为**可选**（记录不删，便于换机或上云时照单执行）。
+
+本地三端实测状态（截至 22:14）：
+
+| 组件 | 进程 / 端口 | 版本 / 检查 | 结果 |
+| --- | --- | --- | --- |
+| MySQL | PID 19508 · 3306 | `SELECT VERSION()` | `8.0.46`，库 `sga_v2_check`（v2 全量数据） |
+| 后端 | PID 8396 · 8080 | `GET /actuator/health` | `{"status":"UP"}`，跑的是含置灰修复的最新 dev 代码 |
+| 前端 | PID 17144 · 5173 | `GET /` | 200；模块已含 `/admin/realtime` 等 v2 路由 |
+| 前后端联通 | Vite 代理 → 8080 | `GET 5173/api/chat/welcome` | `code:0`，三项文案正常返回 |
+
+启动命令（本地直跑，dev profile 关闭 Flyway，数据靠 `sql/` 手工导入）：
+
+```bash
+# 1. MySQL：由计划任务 MySQL80 托管，未起时 Start-ScheduledTask -TaskName MySQL80
+# 2. 后端（DB 指向 v2 库 sga_v2_check）
+cd D:/scenic-guide-ai/backend
+DB_URL="jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai" \
+DB_USERNAME=root DB_PASSWORD='<root 密码>' JWT_SECRET='0123456789abcdef0123456789abcdef' \
+SERVER_PORT=8080 mvn -B spring-boot:run
+
+# 3. 前端
+cd D:/scenic-guide-ai/frontend && npm run dev      # http://localhost:5173
+```
+
+演示账号：游客 `visitor01 / 123456`（导览主链路）、`visitor02 / 123456`；管理端 `admin / 123456`、`operator01 / 123456`。
+
+### 顺带发现（未改，留待确认）
+
+欢迎语配置 `system_config.welcome_message` 仍是 v1 口径「您好，欢迎来到**青岚山**景区智能导览」，
+而 v2.0 数据已整体换成**梧桐山**。这句出现在登录后的欢迎页，属对外文案不一致；
+可按需在管理端「欢迎语配置」里直接改（数据改动，不动代码），或加一条迁移把种子一并改掉。
