@@ -1,0 +1,568 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { checkin, getGuidance, type GuidanceData, type ProgressData, type RouteNodeItem } from '@/api/guide'
+import { showToast } from '@/common/toast'
+import NodeCardOverlay from './components/NodeCardOverlay.vue'
+
+const route = useRoute()
+const router = useRouter()
+
+const tripId = Number(route.params.tripId)
+
+const data = ref<GuidanceData | null>(null)
+const loading = ref(false)
+const pickerOpen = ref(false)
+const tiredOpen = ref(false)
+const checked = ref<ProgressData | null>(null)
+const submitting = ref(false)
+
+/** 里程与剩余按 60 秒刷新：后端进度只在打卡/校正时推进，秒级轮询没有新数据。 */
+const REFRESH_MS = 60_000
+let timer: number | undefined
+
+const bar = computed(() => data.value?.dataBar ?? null)
+const nodes = computed(() => data.value?.nodes ?? [])
+
+/** 下一段：当前节点之后第一个 FUTURE 节点。 */
+const nextNode = computed<RouteNodeItem | null>(() => {
+  const list = nodes.value
+  const index = list.findIndex((node) => node.status === 'CURRENT')
+  if (index < 0) return null
+  return list.slice(index + 1).find((node) => node.status === 'FUTURE') ?? null
+})
+
+/** 下撤点：优先脚下这个节点（就地折返），否则退到刚走过的最后一个节点。 */
+const retreatNode = computed<RouteNodeItem | null>(() => {
+  const current = nodes.value.find((node) => node.status === 'CURRENT')
+  if (current) return current
+  const done = nodes.value.filter((node) => node.status === 'DONE')
+  return done.length > 0 ? done[done.length - 1] : null
+})
+
+/** 计划终点预计到达时刻；晚于当天 19:00 闭园说明这条线现在出发走不完。 */
+const plannedEta = computed(() => {
+  const last = nodes.value[nodes.value.length - 1]
+  return last?.arriveAt ? new Date(last.arriveAt) : null
+})
+
+const etaOverClosing = computed(() => {
+  const eta = plannedEta.value
+  if (!eta || Number.isNaN(eta.getTime())) return false
+  const closing = new Date(eta)
+  closing.setHours(19, 0, 0, 0)
+  return eta.getTime() > closing.getTime()
+})
+
+const checkinAction = computed(() => data.value?.actions.find((item) => item.action === 'CHECKIN') ?? null)
+const changeAction = computed(() => data.value?.actions.find((item) => item.action === 'CHANGE') ?? null)
+
+/** 主文案只给相对量：剩多少公里、约多少分钟，不用百分比。 */
+const headline = computed(() => {
+  if (!bar.value) return '正在读取进度…'
+  const km = bar.value.remainingM >= 1000
+    ? `${(bar.value.remainingM / 1000).toFixed(1)} km`
+    : `${bar.value.remainingM} m`
+  return `还剩 ${km} · 约 ${bar.value.remainingMin} 分钟`
+})
+
+function fmtKm(meters: number): string {
+  return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${meters} m`
+}
+
+function fmtElapsed(seconds: number): string {
+  const hour = Math.floor(seconds / 3600)
+  const minute = Math.floor((seconds % 3600) / 60)
+  return hour > 0 ? `${hour} 时 ${minute} 分` : `${minute} 分`
+}
+
+function fmtTime(value?: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+async function load(silent = false): Promise<void> {
+  if (!silent) loading.value = true
+  try {
+    data.value = await getGuidance(tripId, undefined)
+  } catch {
+    // 请求层已统一提示
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitCheckin(node: RouteNodeItem): Promise<void> {
+  submitting.value = true
+  try {
+    checked.value = await checkin(tripId, { nodeCode: node.nodeCode, planId: data.value?.planId })
+    pickerOpen.value = false
+    await load(true)
+  } catch {
+    // 请求层已统一提示
+  } finally {
+    submitting.value = false
+  }
+}
+
+function openPicker(): void {
+  if (!checkinAction.value?.enabled) {
+    showToast(checkinAction.value?.reason || '当前不可打卡')
+    return
+  }
+  pickerOpen.value = true
+}
+
+function askOneQuestion(): void {
+  showToast('问答面板下一版接入，先跳转到问答页')
+  void router.push('/chat')
+}
+
+function tryChange(): void {
+  showToast(changeAction.value?.reason || '路线变更开发中')
+}
+
+/** 长按数据条 700ms 出「我走不动了」。 */
+let pressTimer: number | undefined
+
+function onPressStart(): void {
+  pressTimer = window.setTimeout(() => {
+    tiredOpen.value = true
+  }, 700)
+}
+
+function onPressEnd(): void {
+  if (pressTimer) window.clearTimeout(pressTimer)
+  pressTimer = undefined
+}
+
+function onVisible(): void {
+  if (document.visibilityState === 'visible') void load(true)
+}
+
+onMounted(async () => {
+  if (!Number.isFinite(tripId)) {
+    await router.replace('/start')
+    return
+  }
+  await load()
+  timer = window.setInterval(() => void load(true), REFRESH_MS)
+  document.addEventListener('visibilitychange', onVisible)
+})
+
+onBeforeUnmount(() => {
+  if (timer) window.clearInterval(timer)
+  if (pressTimer) window.clearTimeout(pressTimer)
+  document.removeEventListener('visibilitychange', onVisible)
+})
+</script>
+
+<template>
+  <section class="page guide-page">
+    <!-- 数据条：长按出「我走不动了」 -->
+    <header
+      class="data-bar"
+      @pointerdown="onPressStart"
+      @pointerup="onPressEnd"
+      @pointerleave="onPressEnd"
+      @pointercancel="onPressEnd"
+    >
+      <p class="headline">{{ headline }}</p>
+      <div class="stats">
+        <span class="stat"><b>{{ bar ? fmtKm(bar.walkedM) : '—' }}</b><i>已走</i></span>
+        <span class="stat"><b>{{ bar ? fmtElapsed(bar.elapsedS) : '—' }}</b><i>用时</i></span>
+        <span class="stat">
+          <b>{{ bar ? `约 ${bar.steps}` : '—' }}</b>
+          <i>{{ bar?.approx ? '步数（估算）' : '步数' }}</i>
+        </span>
+        <span class="stat"><b>{{ bar?.currentElevM ? `${Math.round(bar.currentElevM)} m` : '—' }}</b><i>海拔</i></span>
+        <span class="stat"><b>{{ bar ? `${bar.totalAscentM} m` : '—' }}</b><i>爬升</i></span>
+      </div>
+      <p v-if="data && !data.retreatAvailable" class="retreat-warn">
+        已过最晚折返时间，建议就近下撤并联系工作人员
+      </p>
+      <p v-else-if="etaOverClosing" class="retreat-warn">
+        按现在出发，预计 {{ fmtTime(plannedEta?.toISOString()) }} 才到终点，已过 19:00 闭园；建议改走更短的方案或现在折返
+      </p>
+      <p v-else-if="bar" class="retreat-tip">长按此条可呼出「我走不动了」</p>
+    </header>
+
+    <!-- 竖向路线条 -->
+    <div class="scroll route-scroll">
+      <p v-if="loading" class="hint">正在读取路线…</p>
+      <ol v-else class="route-line">
+        <li v-for="node in nodes" :key="node.nodeCode" class="route-item" :class="node.status.toLowerCase()">
+          <span class="marker">
+            <span v-if="node.status === 'DONE'" class="check">✓</span>
+          </span>
+          <span class="node-body">
+            <span class="node-row">
+              <span class="node-name">{{ node.name }}</span>
+              <span class="node-elev">{{ node.elevM ? `${Math.round(node.elevM)} m` : '' }}</span>
+            </span>
+            <span class="node-meta">
+              <span>{{ fmtKm(node.distanceFromStartM) }}</span>
+              <span v-if="node.status === 'DONE'">已过</span>
+              <span v-else-if="node.status === 'CURRENT'">当前所在</span>
+              <span v-else-if="node.arriveAt">预计 {{ fmtTime(node.arriveAt) }}</span>
+            </span>
+          </span>
+        </li>
+      </ol>
+    </div>
+
+    <!-- 操作区 -->
+    <footer class="guide-actions">
+      <button class="btn primary" type="button" :disabled="submitting" @click="openPicker">
+        {{ submitting ? '正在打卡…' : '我到了' }}
+      </button>
+      <div class="secondary">
+        <button class="btn ghost" type="button" @click="askOneQuestion">问一句</button>
+        <button class="btn ghost" type="button" @click="tryChange">改路线</button>
+      </div>
+    </footer>
+
+    <!-- 打卡节点选择 -->
+    <div v-if="pickerOpen" class="guide-mask" @click.self="pickerOpen = false">
+      <section class="guide-sheet">
+        <header class="sheet-head">
+          <h2>你到哪了</h2>
+          <button class="close" type="button" @click="pickerOpen = false">×</button>
+        </header>
+        <p class="sheet-tip">选你实际站着的节点，中间漏掉的会一并补上。</p>
+        <button
+          v-for="node in nodes.filter((item) => item.status === 'FUTURE')"
+          :key="node.nodeCode"
+          class="pick-item"
+          type="button"
+          :disabled="submitting"
+          @click="submitCheckin(node)"
+        >
+          <span class="pick-name">{{ node.name }}</span>
+          <span class="pick-meta">{{ fmtKm(node.distanceFromStartM) }}</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- 我走不动了 -->
+    <div v-if="tiredOpen" class="guide-mask" @click.self="tiredOpen = false">
+      <section class="guide-sheet">
+        <header class="sheet-head">
+          <h2>我走不动了</h2>
+          <button class="close" type="button" @click="tiredOpen = false">×</button>
+        </header>
+        <p class="sheet-tip">
+          你已走 {{ bar ? fmtKm(bar.walkedM) : '—' }}，还剩 {{ bar ? fmtKm(bar.remainingM) : '—' }}。
+          <template v-if="retreatNode">下撤点就是脚下的「{{ retreatNode.name }}」，原路返回最省力。</template>
+        </p>
+        <p v-if="bar" class="sheet-tip">
+          最晚下撤时刻以此前方案卡为准；闭园 19:00，天黑前请务必下山。
+        </p>
+        <a class="btn sm" href="tel:075525708918">打景区电话 0755-25708918</a>
+        <a class="btn sm danger" href="tel:110">紧急情况拨 110</a>
+        <button class="btn sm ghost" type="button" @click="tiredOpen = false">还能走，继续</button>
+      </section>
+    </div>
+
+    <NodeCardOverlay
+      v-if="checked && checked.nodeCard"
+      :card="checked.nodeCard"
+      :poi-id="checked.currentPoiId"
+      :next-node-name="nextNode?.name"
+      :next-distance-m="nextNode ? Math.max(0, nextNode.distanceFromStartM - checked.walkedM) : undefined"
+      @close="checked = null"
+    />
+  </section>
+</template>
+
+<style scoped>
+.guide-page {
+  padding: 0;
+}
+
+.data-bar {
+  flex: none;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--brand-soft);
+  user-select: none;
+  cursor: pointer;
+}
+
+.headline {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--brand-deep);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stat b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stat i {
+  font-size: 10.5px;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.retreat-tip {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.retreat-warn {
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: #fdf0ee;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.route-scroll {
+  flex: 1;
+  padding: 10px 18px 16px;
+  overflow-y: auto;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.route-line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 0 0 20px;
+}
+
+.route-item::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 18px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.route-item:last-child::before {
+  display: none;
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  font-size: 10px;
+  color: #fff;
+}
+
+.route-item.done .marker {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+.route-item.current .marker {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px var(--brand-ring);
+}
+
+.route-item.current .marker::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.node-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.node-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.node-name {
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.route-item.current .node-name {
+  font-weight: 600;
+  color: var(--brand-deep);
+}
+
+.route-item.future .node-name {
+  color: var(--text-2);
+}
+
+.node-elev {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.node-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.guide-actions {
+  flex: none;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.secondary {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn.ghost {
+  height: 44px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.btn.ghost:active {
+  background: #f5f8f7;
+}
+
+.guide-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(11, 32, 29, 0.32);
+}
+
+.guide-sheet {
+  width: 100%;
+  max-width: 680px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 18px 18px calc(16px + env(safe-area-inset-bottom));
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  background: var(--bg);
+  box-shadow: var(--shadow-3);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--text);
+}
+
+.close {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: #f3f6f5;
+  color: var(--text-2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sheet-tip {
+  margin: 10px 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.pick-item:active {
+  background: var(--brand-soft);
+}
+
+.pick-name {
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.pick-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sheet .btn.sm {
+  margin-top: 8px;
+  width: 100%;
+  text-decoration: none;
+}
+
+@media (min-width: 960px) {
+  .guide-page {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+}
+</style>

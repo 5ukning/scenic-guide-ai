@@ -53,6 +53,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '选择入口', pageId: 'V-10', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
+    path: '/start/plans',
+    name: 'guide-plans',
+    component: () => import('@/views/guide/PlanSelectView.vue'),
+    meta: { title: '选择方案', pageId: 'V-11', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    path: '/guide/:tripId(\\d+)',
+    name: 'guide-run',
+    component: () => import('@/views/guide/GuideView.vue'),
+    meta: { title: '行进引导', pageId: 'V-12', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
     path: '/route',
     name: 'route',
     component: () => import('@/views/route/RouteListView.vue'),
