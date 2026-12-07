@@ -476,13 +476,28 @@ public class PlanService {
         return option;
     }
 
+    /**
+     * 置灰原因（T-V2-26 验收发现的问题修复）。
+     *
+     * <p>原实现直接返回第一条生效封闭的标题，与「这条方案为什么不可达」无关：
+     * 实测关闭梧桐山北路时，两个北路方案被写成「泰山涧步道封闭」，属于错误归因。
+     * 现在按可判定性分三档：只有一条封闭且路线不可达 → 直报该条；多条封闭 → 列出全部并说明
+     * 受其影响（不硬指某一条）；没有封闭记录 → 只说不通，请现场咨询。</p>
+     */
     private String unavailableReason() {
-        for (RealtimeStatus status : graphService.activeClosures()) {
-            if ("CLOSED".equals(status.getStatus()) && StringUtils.hasText(status.getTitle())) {
-                return status.getTitle();
-            }
+        List<RealtimeStatus> closed = graphService.activeClosures().stream()
+                .filter(status -> "CLOSED".equals(status.getStatus()))
+                .filter(status -> StringUtils.hasText(status.getTitle()))
+                .toList();
+        if (closed.isEmpty()) {
+            return "该入口暂无可行路线，可到现场咨询工作人员";
         }
-        return "该入口暂无可行路线，可到现场咨询工作人员";
+        if (closed.size() == 1) {
+            return closed.get(0).getTitle();
+        }
+        return "受生效封闭影响，暂无可行路线：" + closed.stream()
+                .map(RealtimeStatus::getTitle)
+                .collect(java.util.stream.Collectors.joining("、"));
     }
 
     private LocalDateTime closingMinusMargin() {

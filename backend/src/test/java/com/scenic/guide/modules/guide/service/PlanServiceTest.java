@@ -183,6 +183,50 @@ class PlanServiceTest {
     }
 
     @Test
+    void unavailableReasonListsAllClosuresInsteadOfNamingAWrongOne() {
+        // T-V2-26 验收发现：关闭北路时，北路方案被归因成「泰山涧封闭」。
+        // 多条封闭并存时无法判定是哪条导致不可达，故列出全部而不是硬指一条。
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectOne(any())).thenReturn(
+                poi(5L, "P1", "大梧桐顶", "山峰"),
+                poi(4L, "H3", "好汉坡广场", "枢纽"));
+        when(graphService.shortestPath(1L, 5L)).thenReturn(Optional.empty());
+        when(graphService.shortestPath(1L, 4L)).thenReturn(Optional.empty());
+        com.scenic.guide.modules.guide.entity.RealtimeStatus taishan =
+                new com.scenic.guide.modules.guide.entity.RealtimeStatus();
+        taishan.setStatus("CLOSED");
+        taishan.setTitle("泰山涧步道封闭");
+        com.scenic.guide.modules.guide.entity.RealtimeStatus northRoad =
+                new com.scenic.guide.modules.guide.entity.RealtimeStatus();
+        northRoad.setStatus("CLOSED");
+        northRoad.setTitle("梧桐山北路塌方");
+        when(graphService.activeClosures()).thenReturn(List.of(taishan, northRoad));
+
+        List<PlanOption> options = planService.options(trip(1L));
+
+        assertFalse(options.get(0).getAvailable());
+        assertEquals("受生效封闭影响，暂无可行路线：泰山涧步道封闭、梧桐山北路塌方",
+                options.get(0).getReason());
+    }
+
+    @Test
+    void unavailableReasonWithoutClosureAsksForOnSiteHelp() {
+        Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
+        when(poiMapper.selectById(1L)).thenReturn(entry);
+        when(poiMapper.selectOne(any())).thenReturn(
+                poi(5L, "P1", "大梧桐顶", "山峰"),
+                poi(4L, "H3", "好汉坡广场", "枢纽"));
+        when(graphService.shortestPath(1L, 5L)).thenReturn(Optional.empty());
+        when(graphService.shortestPath(1L, 4L)).thenReturn(Optional.empty());
+        when(graphService.activeClosures()).thenReturn(List.of());
+
+        List<PlanOption> options = planService.options(trip(1L));
+
+        assertEquals("该入口暂无可行路线，可到现场咨询工作人员", options.get(0).getReason());
+    }
+
+    @Test
     void createWritesPlanLegsAndInitialProgress() {
         Poi entry = poi(1L, "E1", "北大门牌坊", "入口");
         Poi target = poi(5L, "P1", "大梧桐顶", "山峰");
