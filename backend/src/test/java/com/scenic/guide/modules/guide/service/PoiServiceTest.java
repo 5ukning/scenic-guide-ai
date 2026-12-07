@@ -3,6 +3,7 @@ package com.scenic.guide.modules.guide.service;
 import com.scenic.guide.common.BusinessException;
 import com.scenic.guide.modules.guide.dto.PoiDetail;
 import com.scenic.guide.modules.guide.dto.PoiEntryItem;
+import com.scenic.guide.modules.guide.dto.PoiNoteItem;
 import com.scenic.guide.modules.guide.entity.Edge;
 import com.scenic.guide.modules.guide.entity.Poi;
 import com.scenic.guide.modules.guide.entity.PoiNote;
@@ -132,7 +133,10 @@ class PoiServiceTest {
         PoiDetail detail = poiService.detail(1L);
 
         assertEquals("H3", detail.getNodeCode());
-        assertEquals(2, detail.getNotes().size());
+        // 三档恒定：库里只有 L1/L3，L2 由 poi 内联字段补齐，故仍返回 3 档
+        assertEquals(3, detail.getNotes().size());
+        assertEquals(2, detail.getNotes().get(1).getLevel());
+        assertEquals("一段话讲解", detail.getNotes().get(1).getText());
         assertNotNull(detail.getPrevEdge());
         assertEquals("好汉坡", detail.getPrevEdge().getName());
         assertEquals("H3", detail.getPrevEdge().getFromCode());
@@ -158,7 +162,51 @@ class PoiServiceTest {
 
         assertEquals(1, poiService.notesOf(1L, 3).getNotes().size());
         assertEquals(3, poiService.notesOf(1L, 3).getNotes().get(0).getLevel());
-        assertEquals(2, poiService.notesOf(1L, null).getNotes().size());
+        // 缺档补占位，三档恒定（T-V2-17）
+        assertEquals(3, poiService.notesOf(1L, null).getNotes().size());
+        assertEquals("暂未收录", poiService.notesOf(1L, 2).getNotes().get(0).getText());
+        assertEquals("资料未收录", poiService.notesOf(1L, 2).getNotes().get(0).getSource());
+    }
+
+    @Test
+    void notesMarkMissingTierInsteadOfLeavingBlank() {
+        // 只有一句话的节点（如公厕类设施）：二档、三档都该显式写「暂未收录」，不能返回空档
+        Poi toilet = poi(8, "F9", "梧桐亭公厕", "设施", null, "恩上", 0);
+        toilet.setNoteLine("恩上梧桐亭旁公厕");
+        when(poiMapper.selectById(8L)).thenReturn(toilet);
+        when(poiNoteMapper.selectList(any())).thenReturn(List.of());
+
+        List<PoiNoteItem> notes = poiService.notesOf(8L, null).getNotes();
+
+        assertEquals(3, notes.size());
+        assertEquals("恩上梧桐亭旁公厕", notes.get(0).getText());
+        assertEquals("poi 表内联字段", notes.get(0).getSource());
+        assertEquals("暂未收录", notes.get(1).getText());
+        assertEquals("暂未收录", notes.get(2).getText());
+    }
+
+    @Test
+    void notesIgnoreBlankStoredTextAndUseFirstRowPerLevel() {
+        // 历史数据里同档可能多行、也可能有空文本：空文本按缺档处理，不覆盖前一行
+        Poi p = poi(1, "H2", "蝴蝶谷", "枢纽", null, "十里杜鹃", 0);
+        p.setNotePara("内联一段话");
+        when(poiMapper.selectById(1L)).thenReturn(p);
+        PoiNote blank = new PoiNote();
+        blank.setPoiId(1L);
+        blank.setLevel(2);
+        blank.setText("   ");
+        blank.setSource("资料");
+        PoiNote first = new PoiNote();
+        first.setPoiId(1L);
+        first.setLevel(2);
+        first.setText("库内一段话");
+        first.setSource("资料");
+        when(poiNoteMapper.selectList(any())).thenReturn(List.of(blank, first));
+
+        List<PoiNoteItem> notes = poiService.notesOf(1L, 2).getNotes();
+
+        assertEquals(1, notes.size());
+        assertEquals("库内一段话", notes.get(0).getText());
     }
 
     @Test

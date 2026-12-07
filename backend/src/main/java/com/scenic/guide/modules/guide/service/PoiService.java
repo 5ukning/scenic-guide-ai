@@ -47,6 +47,18 @@ public class PoiService {
     /** 设施名后缀，去掉后与节点名比对，判断设施归属哪个节点。 */
     private static final List<String> FACILITY_SUFFIXES = List.of("管理站公厕", "停车场", "公厕");
 
+    /** 讲解三档的顺序与数量，缺档补占位时按这个顺序输出。 */
+    private static final List<Integer> NOTE_LEVELS = List.of(1, 2, 3);
+
+    /** 缺档占位文案：明确告诉游客「没收录」，不要留白或复用别的档。 */
+    private static final String NOTE_MISSING_TEXT = "暂未收录";
+
+    /** 缺档占位的来源标记，后台按它统计还差哪些档的文案。 */
+    private static final String NOTE_MISSING_SOURCE = "资料未收录";
+
+    /** poi 表内联三列的来源标记（poi_note 未落行时的兜底来源）。 */
+    private static final String NOTE_INLINE_SOURCE = "poi 表内联字段";
+
     private final PoiMapper poiMapper;
 
     private final EdgeMapper edgeMapper;
@@ -117,27 +129,47 @@ public class PoiService {
 
     // ---------- 内部逻辑 ----------
 
+    /**
+     * 三档恒定（T-V2-17）：1/2/3 三档永远都有返回，缺的档给「暂未收录」占位，绝不编内容。
+     *
+     * <p>为什么不直接把缺档做成空数组：前端节点卡的「深度」页签只认 level=3 那条，
+     * 返回空数组会得到一个白页面，游客无法区分「没写」和「加载失败」。
+     * 占位行同时把 source 标成「资料未收录」，便于后台统计还差哪些档。</p>
+     */
     private List<PoiNoteItem> notes(Poi poi) {
         List<PoiNote> stored = poiNoteMapper.selectList(new LambdaQueryWrapper<PoiNote>()
                 .eq(PoiNote::getPoiId, poi.getId())
                 .orderByAsc(PoiNote::getLevel));
-        if (!stored.isEmpty()) {
-            return stored.stream().map(this::toNoteItem).toList();
+        Map<Integer, PoiNoteItem> byLevel = new LinkedHashMap<>();
+        for (PoiNote note : stored) {
+            // 同档多行只取第一行；空文本按缺档处理，留给内联字段或占位
+            if (note.getLevel() != null && StringUtils.hasText(note.getText())) {
+                byLevel.putIfAbsent(note.getLevel(), toNoteItem(note));
+            }
         }
-        // 兜底：poi_note 未落来源行时，用 poi 三列组装，保证节点卡三档永远可用
-        List<PoiNoteItem> fallback = new ArrayList<>();
-        fallback.add(fallbackNote(poi, 1, poi.getNoteLine()));
-        fallback.add(fallbackNote(poi, 2, poi.getNotePara()));
-        fallback.add(fallbackNote(poi, 3, poi.getNoteDeep()));
-        return fallback;
+        List<PoiNoteItem> items = new ArrayList<>(NOTE_LEVELS.size());
+        for (Integer level : NOTE_LEVELS) {
+            PoiNoteItem item = byLevel.get(level);
+            items.add(item == null ? inlineNote(poi, level) : item);
+        }
+        return items;
     }
 
-    private PoiNoteItem fallbackNote(Poi poi, int level, String text) {
+    /** poi 表内联三列是同一批文案的落点；内联也没有就给占位，不拿别的节点文案凑数。 */
+    private PoiNoteItem inlineNote(Poi poi, int level) {
+        String text;
+        if (level == 1) {
+            text = poi.getNoteLine();
+        } else if (level == 2) {
+            text = poi.getNotePara();
+        } else {
+            text = poi.getNoteDeep();
+        }
         PoiNoteItem item = new PoiNoteItem();
         item.setPoiId(poi.getId());
         item.setLevel(level);
-        item.setText(StringUtils.hasText(text) ? text : "资料中未收录");
-        item.setSource("poi 表内联字段");
+        item.setText(StringUtils.hasText(text) ? text : NOTE_MISSING_TEXT);
+        item.setSource(StringUtils.hasText(text) ? NOTE_INLINE_SOURCE : NOTE_MISSING_SOURCE);
         return item;
     }
 
