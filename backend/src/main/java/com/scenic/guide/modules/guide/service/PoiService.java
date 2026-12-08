@@ -7,6 +7,7 @@ import com.scenic.guide.modules.guide.dto.EdgeItem;
 import com.scenic.guide.modules.guide.dto.FacilityItem;
 import com.scenic.guide.modules.guide.dto.PoiDetail;
 import com.scenic.guide.modules.guide.dto.PoiEntryItem;
+import com.scenic.guide.modules.guide.dto.PoiHighlightItem;
 import com.scenic.guide.modules.guide.dto.PoiNoteData;
 import com.scenic.guide.modules.guide.dto.PoiNoteItem;
 import com.scenic.guide.modules.guide.entity.Edge;
@@ -58,6 +59,16 @@ public class PoiService {
 
     /** poi 表内联三列的来源标记（poi_note 未落行时的兜底来源）。 */
     private static final String NOTE_INLINE_SOURCE = "poi 表内联字段";
+
+    /**
+     * 首页「必看」位（T-V2-29）。
+     *
+     * <p>不从 {@code sort_no} 取前 N：那条顺序是按路线行进排的，前几个全是岔口与广场，
+     * 拿来做「必看」等于把「路上必经点」当成「值得专程看的景」。这里按景观性从核心 20 节点里挑，
+     * 顺序即展示顺序——先山顶，再沿途。</p>
+     */
+    private static final List<String> HIGHLIGHT_CODES =
+            List.of("P1", "H3", "P3", "H2", "P12", "P2", "P8", "Y5");
 
     private final PoiMapper poiMapper;
 
@@ -128,6 +139,34 @@ public class PoiService {
     }
 
     // ---------- 内部逻辑 ----------
+
+    /**
+     * 首页「必看」列表：固定顺序的 8 处核心节点摘要。
+     *
+     * <p>节点被后台删除时直接跳过该条，不报错——首页是展示位，少一张卡好过整页 500。</p>
+     */
+    public List<PoiHighlightItem> highlights() {
+        List<Poi> found = poiMapper.selectList(new LambdaQueryWrapper<Poi>()
+                .in(Poi::getNodeCode, HIGHLIGHT_CODES));
+        Map<String, Poi> byCode = found.stream()
+                .collect(Collectors.toMap(Poi::getNodeCode, Function.identity(), (a, b) -> a));
+        List<PoiHighlightItem> items = new ArrayList<>();
+        for (String code : HIGHLIGHT_CODES) {
+            Poi poi = byCode.get(code);
+            if (poi == null) {
+                continue;
+            }
+            PoiHighlightItem item = new PoiHighlightItem();
+            item.setId(poi.getId());
+            item.setNodeCode(poi.getNodeCode());
+            item.setName(poi.getName());
+            item.setType(poi.getType());
+            item.setNoteLine(StringUtils.hasText(poi.getNoteLine()) ? poi.getNoteLine() : null);
+            item.setElevM(poi.getElevM());
+            items.add(item);
+        }
+        return items;
+    }
 
     /**
      * 三档恒定（T-V2-17）：1/2/3 三档永远都有返回，缺的档给「暂未收录」占位，绝不编内容。

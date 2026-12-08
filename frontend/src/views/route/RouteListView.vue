@@ -1,84 +1,148 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+/**
+ * 路线库（/route）—— 三条主路线的公开说明。
+ *
+ * 这里原来接的是 v1 的「兴趣标签推荐」（亲子 / 历史 / 夜游古城），标签与内容都属于上一座山，
+ * v2 已没有「选主题生成路线」这条链路，改为三条固定线路的说明 + 出发入口。
+ * 里程是北大门口径的概览值，选定入口后由 /start 后端按图重算。
+ */
 import { useRouter } from 'vue-router'
-import { getRouteTags, listRouteRecommendations, type RouteItem } from '@/api/route'
+import { TRAILS } from '@/common/trails'
 
 const router = useRouter()
-
-const selected = ref<string[]>([])
-const routeTags = ref<string[]>([])
-const routes = ref<RouteItem[]>([])
-const loading = ref(false)
-
-async function loadRoutes() {
-  loading.value = true
-  try {
-    const tags = selected.value.length ? selected.value.join(',') : undefined
-    const page = await listRouteRecommendations({ tags, current: 1, size: 20 })
-    routes.value = page.records
-  } catch {
-    // 请求失败已由请求层统一提示
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(async () => {
-  await loadRoutes()
-  try {
-    const data = await getRouteTags()
-    routeTags.value = data.tags
-  } catch {
-    // 标签拉取失败保持空列表
-  }
-})
-
-watch(selected, loadRoutes, { deep: true })
-
-function toggleTag(tag: string) {
-  const index = selected.value.indexOf(tag)
-  if (index >= 0) selected.value.splice(index, 1)
-  else selected.value.push(tag)
-}
 </script>
 
 <template>
-  <section class="page">
-    <div class="main-tabs">
-      <button class="main-tab" type="button" @click="router.push('/chat')">对话</button>
-      <button class="main-tab active" type="button">查看推荐路线</button>
+  <section class="page route-page">
+    <div class="topbar">
+      <span class="topbar-title">路线</span>
     </div>
+
     <div class="scroll">
-      <p class="route-hint">选择你感兴趣的主题，为你生成专属游览路线与讲解重点。</p>
-      <div class="interest-row">
-        <button
-          v-for="tag in routeTags"
-          :key="tag"
-          class="interest"
-          type="button"
-          :class="{ on: selected.includes(tag) }"
-          @click="toggleTag(tag)"
-        >
-          <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><circle cx="12" cy="12" r="4" /></svg>
-          {{ tag }}
-        </button>
-      </div>
-      <div class="route-section-title">为你推荐</div>
-      <div class="route-grid">
-        <div
-          v-for="item in routes"
-          :key="item.id"
-          class="route-card"
-          @click="router.push(`/route/${item.id}`)"
-        >
-          <h3>{{ item.name }}</h3>
-          <div class="meta">
-            <span v-if="item.tags">{{ item.tags }}</span>
-          </div>
-          <p>{{ item.description }}</p>
-        </div>
-      </div>
-      <p v-if="!loading && routes.length === 0" class="route-hint">暂无符合条件的路线，换个标签试试。</p>
+      <p class="lead">梧桐山常走的三条路，按体力和时间挑一条。</p>
+
+      <article v-for="trail in TRAILS" :key="trail.key" class="trail">
+        <header>
+          <h3>{{ trail.name }}</h3>
+          <span class="level">{{ trail.level }}</span>
+        </header>
+        <p class="meta">{{ trail.meta }}</p>
+        <p class="fit">{{ trail.fit }}</p>
+        <p class="desc">{{ trail.desc }}</p>
+        <button class="go" type="button" @click="router.push('/start')">从入口开始走这条</button>
+      </article>
+
+      <p class="footnote">
+        里程与用时按北大门起算。实际走哪条、多少公里，取决于你选的入口与当天封闭情况，选定后会重新计算。
+      </p>
     </div>
   </section>
 </template>
+
+<style scoped>
+.route-page {
+  padding: 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 20px 28px;
+}
+
+.lead {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.6;
+  margin: 6px 0 16px;
+}
+
+.trail {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.trail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trail h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+
+.level {
+  flex: none;
+  font-size: 11px;
+  color: var(--brand-dark);
+  background: var(--brand-light);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.meta {
+  font-size: 13px;
+  color: var(--brand-dark);
+  font-weight: 600;
+  margin: 8px 0 4px;
+}
+
+.fit {
+  font-size: 12px;
+  color: var(--accent);
+  margin: 0 0 8px;
+}
+
+.desc {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.7;
+  margin: 0 0 12px;
+}
+
+.go {
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--brand);
+  border-radius: var(--r-sm);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.go:active {
+  background: var(--brand-light);
+}
+
+.footnote {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 4px 0 0;
+}
+
+@media (min-width: 960px) {
+  .scroll {
+    padding: 8px 40px 40px;
+  }
+
+  .trail,
+  .lead,
+  .footnote {
+    max-width: 760px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+</style>

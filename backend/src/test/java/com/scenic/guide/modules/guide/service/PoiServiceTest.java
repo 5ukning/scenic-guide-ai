@@ -3,6 +3,7 @@ package com.scenic.guide.modules.guide.service;
 import com.scenic.guide.common.BusinessException;
 import com.scenic.guide.modules.guide.dto.PoiDetail;
 import com.scenic.guide.modules.guide.dto.PoiEntryItem;
+import com.scenic.guide.modules.guide.dto.PoiHighlightItem;
 import com.scenic.guide.modules.guide.dto.PoiNoteItem;
 import com.scenic.guide.modules.guide.entity.Edge;
 import com.scenic.guide.modules.guide.entity.Poi;
@@ -207,6 +208,26 @@ class PoiServiceTest {
 
         assertEquals(1, notes.size());
         assertEquals("库内一段话", notes.get(0).getText());
+    }
+
+    @Test
+    void highlightsFollowFixedOrderAndSkipMissingNodes() {
+        // 返回值按 HIGHLIGHT_CODES 的顺序排，不听数据库返回顺序；
+        // 后台删掉的节点直接跳过，首页少一张卡而不是整页 500。
+        Poi summit = poi(14L, "P1", "大梧桐顶", "山峰", null, "梧桐山北路", 10);
+        summit.setNoteLine("深圳最高峰 943.7 米");
+        summit.setElevM(new BigDecimal("943.7"));
+        Poi plaza = poi(11L, "H3", "好汉坡广场", "枢纽", null, "梧桐山北路", 20);
+        when(poiMapper.selectList(any())).thenReturn(List.of(plaza, summit));
+
+        List<PoiHighlightItem> items = poiService.highlights();
+
+        assertEquals(2, items.size());
+        assertEquals("P1", items.get(0).getNodeCode());
+        assertEquals("大梧桐顶", items.get(0).getName());
+        assertEquals(new BigDecimal("943.7"), items.get(0).getElevM());
+        assertEquals("H3", items.get(1).getNodeCode());
+        assertNull(items.get(1).getNoteLine());
     }
 
     @Test

@@ -271,16 +271,11 @@ function toggleSearch() {
 
 <template>
   <section class="page">
-    <div class="main-tabs">
-      <button class="main-tab active" type="button">对话</button>
-      <button class="main-tab" type="button" @click="router.push('/route')">查看推荐路线</button>
-    </div>
-
     <div class="topbar">
       <button class="icon-btn history-btn" type="button" aria-label="历史对话" @click="drawerOpen = true">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
-      <span class="topbar-title">智能问答</span>
+      <span class="topbar-title">对话</span>
       <div class="spacer"></div>
       <button class="icon-btn" type="button" aria-label="声音开关" @click="showToast('声音开关已切换')">
         <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>

@@ -3,6 +3,7 @@ package com.scenic.guide.modules.guide.controller;
 import com.scenic.guide.common.Result;
 import com.scenic.guide.modules.guide.dto.PoiDetail;
 import com.scenic.guide.modules.guide.dto.PoiEntryItem;
+import com.scenic.guide.modules.guide.dto.PoiHighlightItem;
 import com.scenic.guide.modules.guide.dto.PoiNoteData;
 import com.scenic.guide.modules.guide.service.PoiService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +32,11 @@ public class PoiController {
             @RequestParam(required = false) String entryGroup,
             @RequestParam(required = false) String area) {
         return Result.ok(poiService.entries(entryGroup, area));
+    }
+
+    @GetMapping("/highlights")
+    public Result<List<PoiHighlightItem>> highlights() {
+        return Result.ok(poiService.highlights());
     }
 
     @GetMapping("/{id}")

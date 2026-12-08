@@ -1084,6 +1084,26 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
+  /api/poi/highlights:
+    get:
+      tags: [poi]
+      summary: 首页必看节点（8 处摘要）
+      operationId: listPoiHighlights
+      description: >-
+        首页展示位用的节点摘要。固定 8 处，顺序由服务端给出（先山顶、后沿途），
+        不按 sort_no 取前 N——sort_no 是行进顺序，前几个全是岔口与广场，做「必看」不合适。
+        只返回列表卡需要的字段；讲解正文仍走 GET /api/poi/{id}/notes。
+        节点被后台删除时该条直接缺席，不返回错误。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiHighlightListResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
   /api/poi/{id}:
     get:
       tags: [poi]
@@ -4836,6 +4856,42 @@ components:
               description: 入口列表，按 sort_no 升序
               items:
                 $ref: '#/components/schemas/PoiEntryItem'
+
+    PoiHighlightItem:
+      type: object
+      description: 首页「必看」节点摘要（T-V2-29）
+      required: [id, nodeCode, name, type]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 节点 ID，前端跳 /spot/{id}
+        nodeCode:
+          type: string
+          description: 节点编号，如 P1 / H3
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/PoiType'
+        noteLine:
+          type: string
+          nullable: true
+          description: 一句话档（≤30 字）；资料未收录时为 null，前端只显示名称与类型
+        elevM:
+          type: number
+          nullable: true
+          description: 海拔（米）；43 个节点无高程，允许为空，不插值
+
+    PoiHighlightListResponse:
+      allOf:
+        - $ref: '#/components/schemas/Result'
+        - type: object
+          properties:
+            data:
+              type: array
+              description: 固定 8 处，顺序即展示顺序
+              items:
+                $ref: '#/components/schemas/PoiHighlightItem'
 
     PoiDetailResponse:
       allOf:

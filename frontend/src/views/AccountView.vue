@@ -33,7 +33,7 @@ async function doLogin() {
     const data = isAdmin.value ? await adminLogin(payload) : await visitorLogin(payload)
     applyLoginData(data)
     showToast('登录成功', 'success')
-    await router.replace(isAdmin.value ? '/admin' : '/welcome')
+    await router.replace(isAdmin.value ? '/admin' : '/home')
   } catch {
     // 登录失败（账号或密码错误等）已由请求层统一 toast，这里仅拦截未捕获异常
   } finally {
