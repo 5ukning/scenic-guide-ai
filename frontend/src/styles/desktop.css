@@ -530,6 +530,11 @@
     display: none;
   }
 
+  /* 宽屏导航交给左侧栏，底部 Tab 退场（同一功能不做两套入口） */
+  .mobile-tabbar {
+    display: none;
+  }
+
   /* 桌面端导航交给侧栏，各页顶栏的「返回 / 退出」按钮冗余 */
   .app.has-nav .topbar > .icon-btn:first-child {
     display: none;

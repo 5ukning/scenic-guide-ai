@@ -4,7 +4,8 @@ import { ADMIN_ROLES, VISITOR_ROLES, type AppRouteMeta } from '@/common'
 
 /**
  * 路由对齐 doc/03-前端设计/assets/prototype.html 的跳转关系：
- * - 游客端：/login → /account → /welcome → /chat（Tab 切 /route，历史抽屉 → /settings）
+ * - 游客端：/login → /account → /home（首页/探索）→ /chat、/route、/trips、/settings
+ *   行进链路从首页的「规划我的行程」进入：/start → /start/plans → /guide/:tripId
  * - 管理端：/login → /account → /admin（知识库 / 路线配置 / 欢迎语配置 / 运营统计）
  * 未登录跳 /login，越权按角色回退（见 permissionGuard）。
  */
@@ -15,7 +16,7 @@ const routes: RouteRecordRaw[] = [
       try {
         const role = localStorage.getItem('role')
         if (role === 'ADMIN' || role === 'OPERATOR') return '/admin'
-        if (role === 'VISITOR') return '/welcome'
+        if (role === 'VISITOR') return '/home'
       } catch {
         // 隐私模式 localStorage 不可用，回登录页
       }
@@ -35,16 +36,27 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '账号登录' },
   },
   {
+    path: '/home',
+    name: 'home',
+    component: () => import('@/views/home/HomeView.vue'),
+    meta: { title: '首页', pageId: 'V-00', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+  },
+  {
+    // 旧链接兜底：v2.0 早期把「欢迎页」当落地页，现在落地页是 /home，保留跳转避免书签失效
     path: '/welcome',
-    name: 'welcome',
-    component: () => import('@/views/WelcomeView.vue'),
-    meta: { title: '欢迎', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+    redirect: '/home',
+  },
+  {
+    path: '/spot/:id(\\d+)',
+    name: 'spot-detail',
+    component: () => import('@/views/guide/SpotDetailView.vue'),
+    meta: { title: '节点讲解', pageId: 'V-04', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
     path: '/chat',
     name: 'chat',
     component: () => import('@/views/chat/ChatView.vue'),
-    meta: { title: '智能问答', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
+    meta: { title: '对话', pageId: 'V-01', roles: VISITOR_ROLES } satisfies AppRouteMeta,
   },
   {
     path: '/start',

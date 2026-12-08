@@ -63,7 +63,7 @@ function metaOf(to: RouteLocationNormalized): AppRouteMeta {
 
 /** 角色不匹配时的回退页：管理员回后台首页，游客回欢迎页，避免 next(false) 造成白屏。 */
 function fallbackPathForRole(role: AppRole | null): string {
-  return role && ADMIN_ROLES.includes(role) ? '/admin' : '/welcome'
+  return role && ADMIN_ROLES.includes(role) ? '/admin' : '/home'
 }
 
 /**

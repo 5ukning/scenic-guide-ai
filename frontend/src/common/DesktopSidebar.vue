@@ -36,12 +36,17 @@ const role = getCurrentRole()
 const isVisitor = role === 'VISITOR'
 
 const visitorNav: NavItem[] = [
-  { to: '/chat', label: '智能问答', paths: ['M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-5 4V6z'] },
+  {
+    to: '/home',
+    label: '探索首页',
+    paths: ['M3 10.5 12 3l9 7.5', 'M5.5 9.5V20h13V9.5'],
+  },
   {
     to: '/route',
     label: '推荐路线',
     paths: ['M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z', 'M9 4v13', 'M15 6.5v13'],
   },
+  { to: '/chat', label: '对话', paths: ['M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9l-5 4V6z'] },
   {
     to: '/trips',
     label: '我的行程',

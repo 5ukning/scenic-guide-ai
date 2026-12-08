@@ -108,7 +108,7 @@ describe('permissionGuard', () => {
   })
 
   it('标记 public 的页面未登录也放行', () => {
-    permissionGuard(route('/welcome', { public: true }), route('/'), next)
+    permissionGuard(route('/home', { public: true }), route('/'), next)
 
     expect(next).toHaveBeenCalledWith()
   })
@@ -119,13 +119,13 @@ describe('permissionGuard', () => {
     expect(next).toHaveBeenCalledWith({ path: LOGIN_PATH, query: { redirect: '/trips' } })
   })
 
-  it('角色不匹配回退到欢迎页（游客访问后台）', () => {
+  it('角色不匹配回退到游客首页（游客访问后台）', () => {
     storage.setItem(TOKEN_KEY, 'jwt-token')
     storage.setItem(ROLE_KEY, 'VISITOR')
 
     permissionGuard(route('/admin', { roles: ['ADMIN', 'OPERATOR'] }), route('/'), next)
 
-    expect(next).toHaveBeenCalledWith({ path: '/welcome' })
+    expect(next).toHaveBeenCalledWith({ path: '/home' })
   })
 
   it('管理员越权时回退到后台首页而不是白屏', () => {
@@ -150,7 +150,7 @@ describe('permissionGuard', () => {
     storage.setItem(TOKEN_KEY, 'jwt-token')
     storage.setItem(ROLE_KEY, 'VISITOR')
 
-    permissionGuard(route('/welcome'), route('/'), next)
+    permissionGuard(route('/home'), route('/'), next)
 
     expect(next).toHaveBeenCalledWith()
   })

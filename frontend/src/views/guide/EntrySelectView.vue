@@ -108,6 +108,10 @@ onMounted(async () => {
 <template>
   <section class="page entry-page">
     <header class="entry-head">
+      <button class="entry-back" type="button" aria-label="返回首页" @click="router.push('/home')">
+        <svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" /></svg>
+        <span>返回</span>
+      </button>
       <h1>先确认你从哪进来</h1>
       <p>整趟行程的里程、用时、剩余距离都从这个入口起算，只选一次。</p>
     </header>
@@ -187,7 +191,31 @@ onMounted(async () => {
 }
 
 .entry-head {
-  padding: 18px 18px 6px;
+  padding: 12px 18px 6px;
+}
+
+/* 手机端原来进了这页就只剩「选一个」，靠系统返回键才行；补一个明示的返回 */
+.entry-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  padding: 4px 6px 4px 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.entry-back svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .entry-head h1 {

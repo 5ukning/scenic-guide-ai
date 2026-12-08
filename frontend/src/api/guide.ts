@@ -151,6 +151,21 @@ export function getEntries(params?: { entryGroup?: 'OFFICIAL' | 'EXTRA'; area?: 
   return request.get<PoiEntryItem[]>('/poi/entries', { params })
 }
 
+/** 首页必看 8 处（服务端定顺序，前端不重排）。 */
+export function getPoiHighlights() {
+  return request.get<PoiHighlightItem[]>('/poi/highlights')
+}
+
+/** 首页「必看」位：固定 8 处核心节点的摘要（名称 / 类型 / 一句话 / 海拔）。 */
+export interface PoiHighlightItem {
+  id: number
+  nodeCode: string
+  name: string
+  type: string
+  noteLine?: string | null
+  elevM?: number | null
+}
+
 /** 节点详情：三档讲解 + 前后路段 + 同处设施。 */
 export function getPoiDetail(id: number) {
   return request.get<PoiDetail>(`/poi/${id}`)
