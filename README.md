@@ -1,12 +1,14 @@
-# Scenic-Guide-AI（景区智能导览客服系统）v2.0.0
+# Scenic-Guide-AI（梧桐山智能导览系统）v2.0.0
 
 > 🌐 在线演示：http://120.76.57.143 （Docker Compose 部署，大模型走云端 API）
 >
 > 演示账号（密码均为 `123456`）：管理员 `admin`、`operator01`；游客 `visitor01`、`visitor02`
 
-基于知识库的智能问答客服系统，为游客提供讲解问答与个性化路线推荐，并为景区管理员提供知识库维护、FAQ 管理、会话记录与运营统计能力。
+**梧桐山智能导览系统**：先让人在家看懂这座山（路线、景点、实用信息），再陪人走完这条路（入口锚定、节点打卡、剩余里程、变更与成绩单）。对话是副功能，随时可问，但不替用户做决定。
 
-项目采用 B/S 架构，前后端分离，大模型支持本地 Ollama 与云端 API（OpenAI 兼容，如智谱 GLM、DeepSeek）双模式，配合本地检索实现知识库问答。
+不需要定位授权、不需要先登录：首页、路线库、节点讲解都是公开内容；只有开始行程、收藏、查看我的才要账号。
+
+项目采用 B/S 架构，前后端分离。导览主链路完全由后端图计算驱动（Dijkstra 权重为步行分钟），不依赖 GPS；问答支持本地 Ollama 与云端 API（OpenAI 兼容，如智谱 GLM、DeepSeek）双模式，未接模型时也能用知识库检索回答。
 
 ---
 
@@ -20,7 +22,9 @@
 | 种子数据 | 通用 FAQ | **梧桐山实景**：68 节点 / 48 路段 / 71 条三档讲解（核心 20 节点三档齐全） |
 | 接口 | 40 个 operation | 79 个，新增/改造 38 个（见 `doc/v2.0/接口索引.md`） |
 | 页面 | 问答、知识库、统计 | +**首页（内容展示）**、路线库、节点讲解、入口选择、方案、行进页、变更确认、成绩单、分享卡、我的行程、节点/路段/实时状态维护 |
-| 质量 | 手工验证 | 后端 **205** 条单测、前端 **33** 条 vitest、十项验收 **10/10**（见 `doc/09-测试/`） |
+| 导航 | 页内 Tab | 手机底部四 Tab（首页/路线/对话/我的）；PC 左侧栏（可折叠成图标条）+ 历史会话 |
+| 登录 | 全站要求登录 | 内容页免登录可读，仅「开始行程 / 我的」需要账号 |
+| 质量 | 手工验证 | 后端 **206** 条单测、前端 **33** 条 vitest、十项验收 **10/10**（见 `doc/09-测试/`） |
 
 v2.0 文档：`doc/v2.0/`（需求摘要 / 设计说明 / 接口索引 / 演示脚本 / 讲解三档校核表）。
 
@@ -30,23 +34,25 @@ v2.0 文档：`doc/v2.0/`（需求摘要 / 设计说明 / 接口索引 / 演示�
 
 | 角色 | 主要功能 |
 | --- | --- |
-| 游客 | 提问咨询、历史会话管理（切换 / 重命名 / 归档 / 删除）、满意度评价、查看讲解内容、获取个性化路线推荐、账号设置 |
-| 景区管理员 | 知识库维护、FAQ 管理、路线配置、欢迎页文案配置、查看会话记录与运营统计、账号设置 |
+| 游客（免登录） | 看首页景区概况、三条主路线、必看 8 处、实用信息；读节点三档讲解；问一句 |
+| 游客（登录后） | 入口锚定 → 方案选择 → 行进打卡 → 变更确认 → 成绩单 → 分享卡；我的行程与恢复；收藏下次想去 |
+| 景区管理员 | 知识库维护、FAQ 管理、路线配置、欢迎语配置、节点/路段维护、实时封闭录入、运营统计 |
 
 | 模块 | 功能 |
 | --- | --- |
-| M1 知识库管理 | 上传 / 编辑 / 删除 txt、md、pdf 文档；自动切片建索引；FAQ 批量导入（失败行明细） |
-| M2 智能问答与多轮对话 | 基于知识库回答并标注来源；历史会话列表与归档管理；深度讲解 / 知识库检索模式；无相关内容时不编造 |
-| M3 个性化路线推荐 | 按兴趣标签推荐路线与讲解重点；查看路线详情；后台新增 / 编辑 / 删除路线与讲解点 |
-| M4 会话记录与运营统计 | 会话列表与消息详情；服务人次、热门问题、满意度统计；按时间筛选；游客侧满意度评价 |
-| M5 后台管理 | 管理员登录与权限控制；知识库文档权限管理；欢迎页三项文案配置；账号资料与修改密码 |
+| M0 内容展示 | `/home` 景区概况 + 三条主路线 + 必看 8 处 + 实用信息；`/spot/:id` 节点三档讲解（不依赖行程） |
+| M1 知识库管理 | 上传 / 编辑 / 删除 txt、md、pdf；自动切片建索引；FAQ 批量导入（失败行明细） |
+| M2 智能问答 | 基于知识库回答并标注来源；历史会话管理；带行程上下文时能答「现在还剩多远」，但只答不代办 |
+| M3 路线导览 | 8 入口锚定、Dijkstra 算路、不可达方案置灰并给原因、节点打卡推进、剩余里程只减不增 |
+| M4 变更与结算 | 变更预览（只算不写）→ 确认落库；原计划永久保留可恢复；未到顶也结算并标注；canvas 分享卡 |
+| M5 后台管理 | 登录鉴权、知识库权限、欢迎语配置、节点/路段/实时状态维护、运营统计 |
 
 ---
 
 ## 2. 技术栈
 
 > 版本写到大版本即可；精确版本由 `pom.xml`、`package-lock.json` 和 Docker 镜像标签锁定，禁止写“最新版”。
-> 当前项目版本：`v0.1.0-SNAPSHOT`。
+> 当前项目版本：`v2.0.0`。
 
 | 项目 | 选型与版本 |
 | --- | --- |
@@ -62,7 +68,8 @@ v2.0 文档：`doc/v2.0/`（需求摘要 / 设计说明 / 接口索引 / 演示�
 | 返回格式 | `Result<T>` + `ErrorCode` 枚举 + `PageResult<T>` |
 | 接口文档 | springdoc-openapi 2（Swagger UI） |
 | 文档解析 | Apache Tika 2 |
-| 测试 | JUnit 5 + Mockito；前端 Vitest |
+| 测试 | JUnit 5 + Mockito（后端 206 条）；Vitest（前端 33 条） |
+| 导览算法 | Dijkstra，权重为 `edge.duration_min`（步行分钟），60s 图快照缓存，写入即失效 |
 | 部署 | Docker + Docker Compose + Nginx |
 | 代码规范 | 前端 ESLint + Prettier；后端 Spotless；pre-commit |
 
@@ -74,91 +81,67 @@ v2.0 文档：`doc/v2.0/`（需求摘要 / 设计说明 / 接口索引 / 演示�
 scenic-guide-ai/
 ├── backend/                         # Spring Boot 后端
 │   └── src/main/java/com/scenic/guide/
-│       ├── common/                  # 统一返回体 Result、分页 PageResult、错误码、异常
-│       ├── config/                  # 全局配置：MybatisPlusConfig / SecurityConfig
-│       ├── security/                # JWT 鉴权：JwtUtil / JwtAuthenticationFilter
-│       └── modules/                 # 按业务模块纵切
-│           ├── knowledge/           # M1 知识库管理（FAQ 样板链路）
-│           ├── chat/                # M2 智能问答
-│           ├── route/               # M3 路线推荐
-│           ├── stats/               # M4 会话与统计
-│           └── admin/               # M5 后台管理（登录 / 退出）
+│       ├── common/                  # Result / PageResult / ErrorCode
+│       ├── config/                  # MybatisPlusConfig / SecurityConfig
+│       ├── security/                # JWT 鉴权
+│       └── modules/                 # 按业务纵切
+│           ├── knowledge/           # M1 知识库（FAQ 样板链路）
+│           ├── chat/                # M2 问答（含行程上下文）
+│           ├── route/               # M3 推荐路线
+│           ├── guide/               # M0/M3/M4 导览核心：poi / edge / graph / plan / trip / progress
+│           ├── stats/               # 统计与反馈
+│           └── admin/               # M5 后台（登录 / 配置 / 导览维护）
 ├── frontend/                        # Vue3 前端
 │   └── src/
-│       ├── views/<模块名>/          # 页面只放对应模块目录
-│       ├── api/<模块名>.ts          # 接口只放对应模块文件
-│       ├── common/                  # 公共组件（TablePage 等），由指定 owner 维护
-│       ├── layout/                  # MainLayout / MainHeader / Sidebar
-│       ├── router/                  # 由组长统一维护
-│       └── stores/                  # Pinia 状态（app）
-├── doc/                             # 需求 / 设计 / 测试材料
-│   ├── 00-题目要求/                 # 题目要求与评分标准
-│   ├── 01-需求/                     # 需求文档
-│   ├── 02-概要设计/                 # 概要、非功能、技术栈说明
-│   ├── 03-前端设计/                 # 页面编号、原型与截图
-│   ├── 03-协作/                     # 开发任务文档、骨架冻结记录
-│   ├── 04-后端设计/                 # 后端与功能设计
-│   ├── 05-接口设计/                 # 接口约定（字段以 api.yaml 为准）
-│   ├── 06-数据库设计/               # 12 张表与 ER 关系
-│   ├── 07-安全与权限设计/           # 鉴权与权限设计
-│   ├── 08-部署与运行设计/           # 部署与运行说明
-│   ├── 09-测试/                     # 测试计划、用例与报告
-│   └── 99-归档/                     # 旧版归档
-├── api.yaml                         # 全组接口契约（OpenAPI 3.0），纳入 Git
-├── sql/
-│   ├── migration/                   # Flyway 迁移脚本（只新增不改历史）
-│   └── seed/                        # 种子数据脚本
-├── docker-compose.yml               # 一键启动入口
+│       ├── views/home/              # 首页（内容展示）
+│       ├── views/guide/             # 入口、方案、行进页、节点卡、成绩单、变更、分享卡
+│       ├── views/chat/              # 对话（独立页）
+│       ├── views/route/             # 三条主路线
+│       ├── common/                  # DesktopSidebar / MobileTabBar / permission / trails
+│       ├── styles/                  # main.css（手机基线）+ desktop.css（≥960px）
+│       ├── api/ router/ stores/     # 接口封装 / 路由 / Pinia
+│       └── tests/                   # Vitest（33 条）
+├── doc/
+│   ├── v2.0/                        # 需求摘要 / 设计说明 / 接口索引 / 演示脚本 / 讲解三档校核表
+│   ├── 09-测试/                     # v2 验收用例 / 测试报告 / Docker 冒烟记录
+│   └── v1.0归档/                    # v1 需求、设计、评分标准（界面原型资产已清理）
+├── api.yaml                         # OpenAPI 3.0 契约，79 个 operation，纳入 Git
+├── sql/migration/ + sql/seed/       # dev 手工初始化脚本（prod 走 Flyway V1–V10）
+├── docker-compose.yml / nginx.conf  # 可选的一键部署路径
+├── deploy/                          # 部署环境变量模板
 ├── AGENTS.md                        # AI 编码边界规则
 └── README.md
 ```
-
-> 注意：接口契约固定放在仓库根目录 `api.yaml`，随仓库分发，禁止另建副本；迁移脚本只新增，命名 `V<日期><序号>__<说明>.sql`。骨架、公共能力、路由注册与目录边界的冻结基线见 `doc/03-协作/骨架冻结记录.md`。
+> 注意：接口契约固定放在仓库根目录 `api.yaml`，随仓库分发，禁止另建副本；迁移脚本只新增，命名 `V<日期><序号>__<说明>.sql`。v1 冻结基线见 `doc/v1.0归档/03-协作/骨架冻结记录.md`（历史材料，不作为 v2 口径）。
 
 ---
 
 ## 4. 环境准备
 
-按需选择一种运行方式：**方式 A（Docker 一键部署）** 适合演示与验收；**方式 B（本地开发）** 适合改代码调试。两种方式互斥，端口会冲突。
+**推荐本地直跑**：前端热更新、后端改完即重启，无需 Docker；Docker 路径作为可选（换机 / 上云时用），见 §5。
 
-### 4.1 方式 A：Docker 部署所需
-
-| 工具 | 版本要求 | 校验命令 |
-| --- | --- | --- |
-| Docker Engine | 24+ | `docker -v` |
-| Docker Compose | v2（`docker compose` 子命令） | `docker compose version` |
-
-> Windows / macOS 安装 Docker Desktop 后自带 Compose 插件；Linux 若只有旧版 `docker-compose`，命令中的 `docker compose` 需换成 `docker-compose`。
-
-### 4.2 方式 B：本地开发所需
-
-| 工具 | 版本要求 | 校验命令 |
-| --- | --- | --- |
-| JDK | 17 | `java -version` |
-| Maven | 3.9+ | `mvn -v` |
-| Node | 24 LTS | `node -v` |
-| MySQL | 8.0 | `mysql --version` |
-| Ollama（可选） | 0.4+ | `ollama -v` |
-
-> 本地开发不需要装 Ollama 也能跑通全链路：未命中 FAQ 时走降级兜底回答，不中断问答。只有想让生成式回答接真实模型时才需要，见 6.5。
-
-### 4.3 大模型模式说明（两种方式通用）
-
-系统支持双模式，由环境变量 `LLM_PROVIDER` 切换：
-
-| 模式 | 取值 | 所需配置 | 特点 |
+| 工具 | 版本要求 | 校验命令 | 用途 |
 | --- | --- | --- | --- |
-| 本地模型 | `local`（默认） | `LLM_OLLAMA_BASE_URL`、`LLM_OLLAMA_MODEL` | 免费、离线；需装 Ollama 并拉模型 |
-| 云端 API | `cloud` | `LLM_CLOUD_BASE_URL`、`LLM_CLOUD_API_KEY`、`LLM_CLOUD_MODEL` | OpenAI 兼容端点；已实测智谱 `glm-5.3-flash`、DeepSeek `deepseek-flash`，其他兼容服务同样可用 |
+| JDK | 17 | `java -version` | 后端编译运行 |
+| Maven | 3.9+ | `mvn -v` | 后端构建 |
+| Node | 22+（本机 22/24 均可） | `node -v` | 前端 dev server |
+| MySQL | 8.0 | `mysql --version` | v2 库 `sga_v2_check`（22 张表） |
+| Ollama（可选） | 0.4+ | `ollama -v` | 本地大模型，不装也能用（问答走知识库检索） |
+| Docker + Compose（可选） | 24+ / v2 | `docker compose version` | 一键部署，见 §5 |
 
-调用超时 8 秒，超时或模型不可用时自动降级为兜底文案，链路不会中断。密钥只从环境变量读取，禁止写进代码或配置文件。
+> 数据库名按 profile 区分：**dev 用 `sga_v2_check`**（v2 全量数据：68 节点 / 48 路段 / 149 条讲解），
+> `scenic_guide` 是 v1 库，没有 `poi` 表，别连错。dev profile 关闭 Flyway，表与种子靠 `sql/` 手工导入一次（见 6.2）。
 
 ---
 
-## 5. Docker 部署（推荐演示）
+## 5. Docker 部署（可选路径）
 
-> 入口是仓库根目录的 `docker-compose.yml`，编排 4 个服务：MySQL 8.0、后端 Spring Boot、前端静态站点（Vite preview）、Nginx 统一网关。
-> 数据库由后端启动时 **Flyway 自动执行迁移**：`V1__create_all_tables.sql` 建 12 张表，`V2__seed_all.sql` 灌入 62 条种子数据（含演示账号），**无需手动初始化**。
+> **当前状态**：Docker 路径在本机未实跑通过——Docker Desktop 以 WSL2 为后端，`wsl.exe` 被安全策略拦截；按约定未反复重试。
+> 本机开发与演示请走 §6 本地直跑。本节保留给换机 / 上云时照单执行，配置已做 `docker compose config` 静态校验。
+
+入口是仓库根目录的 `docker-compose.yml`，编排 4 个服务：MySQL 8.0、后端、前端静态站点（Vite preview）、Nginx 统一网关。
+prod profile 下 Flyway 自动执行 `V1`–`V10`（V5 换梧桐山种子 → V6 建导览表 → V7 灌数据 → V8 打卡日志 → V9 讲解补档 → V10 欢迎语），无需手动初始化。
+端口按 `.env` 避让本地服务：`18080`（后端）/ `13306`（MySQL）/ `8081`（Nginx）。
 
 ### 5.1 第一步：准备 .env 文件
 
@@ -220,19 +203,19 @@ curl http://localhost:8080/actuator/health
 
 | 服务 | 地址 | 说明 |
 | --- | --- | --- |
-| **系统入口（Nginx）** | http://localhost | 日常演示只记这一个地址，前端与 API 都走它 |
+| **系统入口（Nginx）** | http://localhost:8081 | 前端与 API 都走它（端口见 `.env` 的 `NGINX_PORT`） |
 | 后端 API | http://localhost:8080/api/... | 直连后端，调试用 |
 | Swagger UI | http://localhost:8080/swagger-ui/index.html | 接口文档 |
 | 健康检查 | http://localhost:8080/actuator/health | 返回 `{"status":"UP"}` 即正常 |
-| MySQL | localhost:3306 | 用 root / 上面设的密码连接 |
+| MySQL | localhost:13306 | 用 root / 上面设的密码连接（端口见 `MYSQL_PORT`） |
 
-> 如果 5.1 把 `NGINX_PORT` 改成了 8081，入口就是 `http://localhost:8081`。
+> 端口以 `.env` 为准，`docker compose config` 可查看最终映射。
 
 ### 5.4 演示账号
 
 | 角色 | 账号 | 密码 | 登录后跳转 |
 | --- | --- | --- | --- |
-| 游客 | `visitor01` / `visitor02` | `123456` | 欢迎页 → 智能问答 / 路线推荐 |
+| 游客 | `visitor01` / `visitor02` | `123456` | `/home` 首页 → 路线 / 导览 / 对话 |
 | 管理员 | `admin` | `123456` | 管理后台（知识库 / 路线配置 / 欢迎语 / 统计） |
 | 运营员 | `operator01` | `123456` | 同管理员 |
 
@@ -295,26 +278,27 @@ mysql -u root -p -e "SELECT VERSION();"
 ### 6.2 第二步：建库并初始化数据
 
 ```bash
-# 建库（若不存在）
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scenic_guide DEFAULT CHARSET utf8mb4;"
+# 建库（若不存在）—— 注意是 sga_v2_check，不是 v1 的 scenic_guide
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS sga_v2_check DEFAULT CHARSET utf8mb4;"
 
 # 建表（12 张）
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261127001__create_all_tables.sql
 
 # 灌种子（62 条，含演示账号）
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261127001__seed_all.sql
 
 # 增量迁移（需按编号顺序执行）
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202001__conversation_archive.sql
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202002__welcome_page_config.sql
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261203001__replace_seed_data_wutongshan.sql
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261207001__guide_core.sql   # v2 导览 9 张表
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261207002__guide_seed.sql        # 68 节点 / 48 路段 / 71 条讲解
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261207003__checkin_log.sql   # 打卡日志
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261207004__guide_notes.sql        # 核心 20 节点深度档补档
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261202001__conversation_archive.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261202002__welcome_page_config.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261203001__replace_seed_data_wutongshan.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261207001__guide_core.sql   # v2 导览 9 张表
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261207002__guide_seed.sql        # 68 节点 / 48 路段 / 71 条讲解
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261207003__checkin_log.sql   # 打卡日志
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261207004__guide_notes.sql        # 核心 20 节点深度档补档
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261208001__welcome_text.sql        # 欢迎语去掉 v1「青岚山」
 
-# 验证
-mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
+# 验证（应为 22 张表，poi 68 行）
+mysql -u root -p sga_v2_check -e "SHOW TABLES; SELECT COUNT(*) FROM poi;"
 ```
 
 > 迁移脚本要按顺序执行：先建表再灌数据，最后执行增量迁移。若提示表已存在，说明库已初始化过，可跳过对应脚本。
@@ -326,13 +310,19 @@ mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
 
 ```bash
 cd backend
-DB_PASSWORD=<你的MySQL密码> mvn spring-boot:run
+DB_URL="jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai" \
+DB_USERNAME=root DB_PASSWORD='<你的MySQL密码>' \
+JWT_SECRET='0123456789abcdef0123456789abcdef' SERVER_PORT=8080 \
+mvn spring-boot:run
 ```
 
 Windows PowerShell 设置环境变量的方式：
 
 ```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
+$env:DB_USERNAME = "root"
 $env:DB_PASSWORD = "<你的MySQL密码>"
+$env:JWT_SECRET = "0123456789abcdef0123456789abcdef"
 cd backend
 mvn spring-boot:run
 ```
@@ -344,7 +334,7 @@ curl http://localhost:8080/actuator/health    # {"status":"UP"}
 curl http://localhost:8080/api/chat/welcome   # 返回欢迎语 JSON
 ```
 
-> dev 配置默认 `DB_URL=jdbc:mysql://localhost:3306/scenic_guide`、`DB_USERNAME=root`，若你的账号/库名不同，用 `DB_URL` / `DB_USERNAME` 环境变量覆盖。
+> `JWT_SECRET` 至少 32 字节；dev 无 Flyway，连错库（如 v1 的 `scenic_guide`）会在访问导览接口时报「表不存在」。
 
 ### 6.4 第四步：启动前端
 
@@ -356,7 +346,9 @@ npm ci                  # 按 package-lock.json 安装依赖，首次约 1~2 分
 npm run dev             # Vite 开发服务器，默认 5173 端口
 ```
 
-浏览器打开 **http://localhost:5173/**，会自动跳转到登录页。前端请求经 Vite 代理（见 `vite.config.ts`）转发到 `http://localhost:8080`，无需手动改 baseURL。
+浏览器打开 **http://localhost:5173/**，未登录先跳登录页；登录后落地 `/home` 首页。
+内容页（首页 / 路线 / 节点讲解）本可免登录浏览，未登录时直接访问 `/home` 也可读。
+前端请求经 Vite 代理（见 `vite.config.ts`）转发到 `http://localhost:8080`，无需手动改 baseURL。
 
 ### 6.5 本地接大模型（可选）
 
@@ -382,6 +374,7 @@ LLM_CLOUD_BASE_URL=https://api.deepseek.com \
 LLM_CLOUD_API_KEY=<你的密钥> \
 LLM_CLOUD_MODEL=deepseek-flash \
 LLM_TIMEOUT_SECONDS=20 \
+DB_URL="jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai" \
 DB_PASSWORD=<你的MySQL密码> \
 mvn spring-boot:run
 ```
@@ -409,6 +402,9 @@ mvn spring-boot:run
 | 前端页面能开但接口 500 / 无数据 | 数据库没初始化，回到 6.2 执行建表 + 种子脚本 |
 | 前端接口报 401 | 未登录或 token 过期，重新登录；Swagger 调试点右上角 Authorize 填 Bearer token |
 | 问答一直返回兜底文案 | 未装 Ollama 且未配云端，属预期行为；按 6.5 接模型 |
+| 导览接口报 `Table 'poi' doesn't exist` | 连到了 v1 库 `scenic_guide`，改用 `sga_v2_check` |
+| 方案全灰并给封闭原因 | 管理端改过实时状态没改回 `NORMAL`，到 `/admin/realtime` 恢复 |
+| 刷新后首页停在中部 | 老版本布局 bug，已修（`.app.has-nav` 固定视口高度）；强制刷新即可 |
 | 端口被占用 | 8080/5173 被其他程序占用，关掉占用进程；后端可用 `SERVER_PORT` 环境变量改端口，前端改 `vite.config.ts` 的 `server.port` |
 
 ---
@@ -450,9 +446,9 @@ mvn spring-boot:run
 
 ---
 
-## 8. 模块开发样板链路（阶段二复制用）
+## 8. 模块开发约定
 
-> 阶段二各模块（M1 知识库 / M2 问答 / M3 路线 / M4 统计 / M5 后台）按此模板复制；以 M1 的 FAQ 子模块为最小完整示例（`modules/knowledge/` + `views/knowledge/` + `api/knowledge.ts`）。
+> 以下是各模块共用的分层约定；v2 导览模块（`modules/guide/` + `views/guide/`）也遵循同一套，只是不挂 FAQ 那套列表/弹窗模板。
 
 ### 8.1 后端分层
 
@@ -496,7 +492,8 @@ mvn spring-boot:run
 | 对话页 | 会话列表由桌面侧栏承担（手机端仍为抽屉）；侧栏用 `?c=<id>` 打开会话，`ChatView` 监听 query 加载，刷新可回原会话 |
 | 状态同步 | 会话新增/改名/归档/删除后，`stores/app.ts` 的 `conversationsTick` 通知侧栏刷新；`newChatTick` 触发「新建对话」 |
 | 引导页 | 登录、账号登录、欢迎页是全屏引导，不显示侧栏（`App.vue` 按路由名排除） |
-| 顶栏 | 桌面端隐藏各页「返回 / 退出」按钮（导航在侧栏），对话页补 `智能问答` 标题 |
+| 顶栏 | 桌面端隐藏各页「返回 / 退出」按钮（导航在侧栏），对话页标题为「对话」 |
+| 侧栏折叠 | 品牌行右端箭头切换展开 / 64px 图标条，状态存 `sidebar-collapsed`，grid 列宽同步 |
 
 ## 9. v2.0 数据与接口补充说明
 
@@ -523,9 +520,10 @@ V20261207001__guide_core.sql                      # 建导览 9 张表
 V20261207002__guide_seed.sql                      # 68 节点 / 48 路段 / 71 条讲解
 V20261207003__checkin_log.sql                     # 打卡日志表
 V20261207004__guide_notes.sql                     # 核心 20 节点深度档补档
+V20261208001__welcome_text.sql                     # 欢迎语修正
 ```
 
-生产（prod profile）走 Flyway，对应文件为 `backend/src/main/resources/db/migration/V5–V9`，启动自动执行；
+生产（prod profile）走 Flyway，对应文件为 `backend/src/main/resources/db/migration/V1–V10`，启动自动执行；
 dev profile 关闭 Flyway，需按上表手工导入（见 §6.2）。
 
 ### 9.3 测试与验收
