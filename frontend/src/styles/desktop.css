@@ -55,6 +55,11 @@
     overflow: hidden;
   }
 
+  /* 侧栏折叠：只留图标条，内容区拿到更多宽度（状态由 App.vue 持有） */
+  .app.has-nav.sidebar-collapsed {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
   /* ========== 2. 左侧导航栏 ========== */
   .dnav {
     display: flex;
@@ -102,6 +107,37 @@
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
+  }
+
+  /* 折叠按钮：展开态贴在品牌行最右，折叠态由 .collapsed 规则重新定位 */
+  .dnav-collapse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  }
+
+  .dnav-collapse svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dnav-collapse:hover {
+    background: rgba(23, 146, 124, 0.1);
+    color: var(--brand);
   }
 
   /* 主操作：新建对话 */
@@ -367,6 +403,57 @@
     border-color: var(--danger-line);
   }
 
+
+  /* ========== 侧栏折叠态 ========== */
+  .dnav.collapsed {
+    padding: 14px 8px 10px;
+    align-items: center;
+  }
+
+  .dnav.collapsed .dnav-brand {
+    width: 100%;
+    padding: 2px 0 0;
+    justify-content: center;
+    position: relative;
+  }
+
+  .dnav.collapsed .dnav-name,
+  .dnav.collapsed .dnav-badge,
+  .dnav.collapsed .dnav-new span,
+  .dnav.collapsed .dnav-item span,
+  .dnav.collapsed .dnav-label,
+  .dnav.collapsed .dnav-recent {
+    display: none;
+  }
+
+  /* 折叠按钮在品牌行下方居中，避免与 logo 抢 64px 宽度 */
+  .dnav.collapsed .dnav-collapse {
+    position: absolute;
+    top: 44px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+
+  .dnav.collapsed .dnav-new {
+    width: 40px;
+    margin: 40px 0 10px;
+    padding: 0;
+  }
+
+  .dnav.collapsed .dnav-group {
+    width: 100%;
+  }
+
+  .dnav.collapsed .dnav-item {
+    justify-content: center;
+    padding: 0;
+    height: 42px;
+  }
+
+  .dnav.collapsed .dnav-item svg {
+    width: 20px;
+    height: 20px;
+  }
 
   /* ========== 3. 内容列 ========== */
   .page {
