@@ -6,13 +6,28 @@
  * 桌面端（≥960px）：左侧常驻导航（含历史会话管理）+ 右侧内容，底部导航隐藏。
  * 登录、账号登录是全屏引导页，不挂任何导航。
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DesktopSidebar from '@/common/DesktopSidebar.vue'
 import MobileTabBar from '@/common/MobileTabBar.vue'
 import { getCurrentRole } from '@/common'
 
 const route = useRoute()
+
+/** 侧栏折叠状态：刷新后保留，隐私模式下降级为不持久化 */
+const sidebarCollapsed = ref(false)
+try {
+  sidebarCollapsed.value = localStorage.getItem('sidebar-collapsed') === '1'
+} catch {
+  // 忽略
+}
+watch(sidebarCollapsed, (value) => {
+  try {
+    localStorage.setItem('sidebar-collapsed', value ? '1' : '0')
+  } catch {
+    // 忽略
+  }
+})
 
 /** 引导类页面独占整屏，不显示导航 */
 const NO_NAV = new Set(['login', 'account'])
@@ -29,8 +44,8 @@ const showTabs = computed(() => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'has-nav': showNav }">
-    <DesktopSidebar v-if="showNav" />
+  <div class="app" :class="{ 'has-nav': showNav, 'sidebar-collapsed': showNav && sidebarCollapsed }">
+    <DesktopSidebar v-if="showNav" :collapsed="sidebarCollapsed" @toggle="sidebarCollapsed = !sidebarCollapsed" />
     <RouterView />
     <MobileTabBar v-if="showTabs" />
   </div>

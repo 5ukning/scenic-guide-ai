@@ -11,6 +11,10 @@
  * - 数据变更通过 store 的 tick 互相通知，避免侧栏列表与对话页数据不同步。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+/** 折叠态由 App.vue 持有（要同步改 grid 列宽），侧栏只负责展示与发事件 */
+defineProps<{ collapsed: boolean }>()
+const emit = defineEmits<{ toggle: [] }>()
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { getCurrentRole, showToast } from '@/common'
@@ -257,7 +261,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="dnav">
+  <aside class="dnav" :class="{ collapsed }">
     <!-- 品牌 -->
     <div class="dnav-brand">
       <span class="dnav-logo">
@@ -268,11 +272,28 @@ onBeforeUnmount(() => {
       </span>
       <span class="dnav-name">景区导览</span>
       <span class="dnav-badge">AI</span>
+      <!-- 折叠按钮：放在品牌行右端，折叠后仍可见（收紧态靠它展开） -->
+      <button
+        class="dnav-collapse"
+        type="button"
+        :aria-label="collapsed ? '展开导航' : '收起导航'"
+        :title="collapsed ? '展开导航' : '收起导航'"
+        @click="emit('toggle')"
+      >
+        <svg v-if="collapsed" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+        <svg v-else viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
     </div>
 
-    <button v-if="isVisitor" class="dnav-new" type="button" @click="startNewChat">
+    <button
+      v-if="isVisitor"
+      class="dnav-new"
+      type="button"
+      :title="collapsed ? '新建对话' : undefined"
+      @click="startNewChat"
+    >
       <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-      新建对话
+      <span>新建对话</span>
     </button>
 
     <!-- 功能导航 -->
@@ -284,11 +305,12 @@ onBeforeUnmount(() => {
         :to="item.to"
         class="dnav-item"
         :class="{ active: isActive(item) }"
+        :title="collapsed ? item.label : undefined"
       >
         <svg viewBox="0 0 24 24">
           <path v-for="(d, i) in item.paths" :key="i" :d="d" />
         </svg>
-        {{ item.label }}
+        <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
 
