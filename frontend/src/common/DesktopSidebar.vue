@@ -13,7 +13,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { clearRole, clearToken, getCurrentRole, showToast } from '@/common'
+import { getCurrentRole, showToast } from '@/common'
 import {
   deleteConversation,
   listConversations,
@@ -97,12 +97,6 @@ const adminNav: NavItem[] = [
 ]
 
 const navItems = computed(() => (isVisitor ? visitorNav : adminNav))
-
-const roleLabel = computed(() => {
-  if (role === 'ADMIN') return '管理员'
-  if (role === 'OPERATOR') return '运营人员'
-  return '游客'
-})
 
 /* ---------------- 最近会话（仅游客） ---------------- */
 
@@ -238,13 +232,6 @@ async function removeSession(session: VisitorConversationItem) {
   } catch {
     // 请求失败已由请求层统一提示
   }
-}
-
-function logout() {
-  clearToken()
-  clearRole()
-  showToast('已退出登录', 'success')
-  router.replace('/login')
 }
 
 /* ---------------- 断点监听 ---------------- */
@@ -389,21 +376,5 @@ onBeforeUnmount(() => {
         </template>
       </div>
     </section>
-
-    <!-- 账户 -->
-    <div class="dnav-foot">
-      <div class="dnav-user" @click="router.push('/settings')">
-        <span class="dnav-avatar">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
-        </span>
-        <span class="dnav-user-text">
-          <strong>{{ roleLabel }}</strong>
-          <small>账号设置</small>
-        </span>
-      </div>
-      <button class="dnav-logout" type="button" aria-label="退出登录" @click="logout">
-        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
-      </button>
-    </div>
   </aside>
 </template>
