@@ -108,6 +108,22 @@ button {
   flex-direction: column;
 }
 
+/*
+ * 有导航的页面必须锁成视口高度（T-V2-30 修复）。
+ *
+ * 原来只写了 min-height，长页面（首页）会把 .app 撑到内容高度，于是：
+ *   1. .home-scroll 的 overflow-y:auto 拿不到高度约束 → 内部滚动失效，变成整页滚动；
+ *   2. sticky 的底部导航被排到文档末尾（800px 视口时 y=1292），视口里根本看不到；
+ *   3. 用户看到的就是「打开时显示不全」——顶部 hero 被滚走、底栏消失。
+ * 改成固定 height 后，页面在 .page 内部滚动，tabbar 常驻视口底部。
+ * 登录 / 账号页没有 has-nav，保持 min-height，不受影响。
+ */
+.app.has-nav {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
 @media (min-width: 520px) {
   .app {
     min-height: calc(100vh - 48px);
@@ -116,6 +132,11 @@ button {
     box-shadow: var(--shadow-3);
     outline: 1px solid rgba(255, 255, 255, 0.7);
     overflow: hidden;
+  }
+
+  /* 居中卡片上下各 24px 外边距，可用高度要减去 48px */
+  .app.has-nav {
+    height: calc(100vh - 48px);
   }
 }
 
