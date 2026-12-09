@@ -118,46 +118,30 @@ scenic-guide-ai/
 
 ## 4. 环境准备
 
-按需选择一种运行方式：**方式 A（Docker 一键部署）** 适合演示与验收；**方式 B（本地开发）** 适合改代码调试。两种方式互斥，端口会冲突。
+**推荐本地直跑**：前端热更新、后端改完即重启，无需 Docker；Docker 路径作为可选（换机 / 上云时用），见 §5。
 
-### 4.1 方式 A：Docker 部署所需
-
-| 工具 | 版本要求 | 校验命令 |
-| --- | --- | --- |
-| Docker Engine | 24+ | `docker -v` |
-| Docker Compose | v2（`docker compose` 子命令） | `docker compose version` |
-
-> Windows / macOS 安装 Docker Desktop 后自带 Compose 插件；Linux 若只有旧版 `docker-compose`，命令中的 `docker compose` 需换成 `docker-compose`。
-
-### 4.2 方式 B：本地开发所需
-
-| 工具 | 版本要求 | 校验命令 |
-| --- | --- | --- |
-| JDK | 17 | `java -version` |
-| Maven | 3.9+ | `mvn -v` |
-| Node | 24 LTS | `node -v` |
-| MySQL | 8.0 | `mysql --version` |
-| Ollama（可选） | 0.4+ | `ollama -v` |
-
-> 本地开发不需要装 Ollama 也能跑通全链路：未命中 FAQ 时走降级兜底回答，不中断问答。只有想让生成式回答接真实模型时才需要，见 6.5。
-
-### 4.3 大模型模式说明（两种方式通用）
-
-系统支持双模式，由环境变量 `LLM_PROVIDER` 切换：
-
-| 模式 | 取值 | 所需配置 | 特点 |
+| 工具 | 版本要求 | 校验命令 | 用途 |
 | --- | --- | --- | --- |
-| 本地模型 | `local`（默认） | `LLM_OLLAMA_BASE_URL`、`LLM_OLLAMA_MODEL` | 免费、离线；需装 Ollama 并拉模型 |
-| 云端 API | `cloud` | `LLM_CLOUD_BASE_URL`、`LLM_CLOUD_API_KEY`、`LLM_CLOUD_MODEL` | OpenAI 兼容端点；已实测智谱 `glm-5.3-flash`、DeepSeek `deepseek-flash`，其他兼容服务同样可用 |
+| JDK | 17 | `java -version` | 后端编译运行 |
+| Maven | 3.9+ | `mvn -v` | 后端构建 |
+| Node | 22+（本机 22/24 均可） | `node -v` | 前端 dev server |
+| MySQL | 8.0 | `mysql --version` | v2 库 `sga_v2_check`（22 张表） |
+| Ollama（可选） | 0.4+ | `ollama -v` | 本地大模型，不装也能用（问答走知识库检索） |
+| Docker + Compose（可选） | 24+ / v2 | `docker compose version` | 一键部署，见 §5 |
 
-调用超时 8 秒，超时或模型不可用时自动降级为兜底文案，链路不会中断。密钥只从环境变量读取，禁止写进代码或配置文件。
+> 数据库名按 profile 区分：**dev 用 `sga_v2_check`**（v2 全量数据：68 节点 / 48 路段 / 149 条讲解），
+> `scenic_guide` 是 v1 库，没有 `poi` 表，别连错。dev profile 关闭 Flyway，表与种子靠 `sql/` 手工导入一次（见 6.2）。
 
 ---
 
-## 5. Docker 部署（推荐演示）
+## 5. Docker 部署（可选路径）
 
-> 入口是仓库根目录的 `docker-compose.yml`，编排 4 个服务：MySQL 8.0、后端 Spring Boot、前端静态站点（Vite preview）、Nginx 统一网关。
-> 数据库由后端启动时 **Flyway 自动执行迁移**：`V1__create_all_tables.sql` 建 12 张表，`V2__seed_all.sql` 灌入 62 条种子数据（含演示账号），**无需手动初始化**。
+> **当前状态**：Docker 路径在本机未实跑通过——Docker Desktop 以 WSL2 为后端，`wsl.exe` 被安全策略拦截；按约定未反复重试。
+> 本机开发与演示请走 §6 本地直跑。本节保留给换机 / 上云时照单执行，配置已做 `docker compose config` 静态校验。
+
+入口是仓库根目录的 `docker-compose.yml`，编排 4 个服务：MySQL 8.0、后端、前端静态站点（Vite preview）、Nginx 统一网关。
+prod profile 下 Flyway 自动执行 `V1`–`V10`（V5 换梧桐山种子 → V6 建导览表 → V7 灌数据 → V8 打卡日志 → V9 讲解补档 → V10 欢迎语），无需手动初始化。
+端口按 `.env` 避让本地服务：`18080`（后端）/ `13306`（MySQL）/ `8081`（Nginx）。
 
 ### 5.1 第一步：准备 .env 文件
 
@@ -219,19 +203,19 @@ curl http://localhost:8080/actuator/health
 
 | 服务 | 地址 | 说明 |
 | --- | --- | --- |
-| **系统入口（Nginx）** | http://localhost | 日常演示只记这一个地址，前端与 API 都走它 |
+| **系统入口（Nginx）** | http://localhost:8081 | 前端与 API 都走它（端口见 `.env` 的 `NGINX_PORT`） |
 | 后端 API | http://localhost:8080/api/... | 直连后端，调试用 |
 | Swagger UI | http://localhost:8080/swagger-ui/index.html | 接口文档 |
 | 健康检查 | http://localhost:8080/actuator/health | 返回 `{"status":"UP"}` 即正常 |
-| MySQL | localhost:3306 | 用 root / 上面设的密码连接 |
+| MySQL | localhost:13306 | 用 root / 上面设的密码连接（端口见 `MYSQL_PORT`） |
 
-> 如果 5.1 把 `NGINX_PORT` 改成了 8081，入口就是 `http://localhost:8081`。
+> 端口以 `.env` 为准，`docker compose config` 可查看最终映射。
 
 ### 5.4 演示账号
 
 | 角色 | 账号 | 密码 | 登录后跳转 |
 | --- | --- | --- | --- |
-| 游客 | `visitor01` / `visitor02` | `123456` | 欢迎页 → 智能问答 / 路线推荐 |
+| 游客 | `visitor01` / `visitor02` | `123456` | `/home` 首页 → 路线 / 导览 / 对话 |
 | 管理员 | `admin` | `123456` | 管理后台（知识库 / 路线配置 / 欢迎语 / 统计） |
 | 运营员 | `operator01` | `123456` | 同管理员 |
 
@@ -294,26 +278,27 @@ mysql -u root -p -e "SELECT VERSION();"
 ### 6.2 第二步：建库并初始化数据
 
 ```bash
-# 建库（若不存在）
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scenic_guide DEFAULT CHARSET utf8mb4;"
+# 建库（若不存在）—— 注意是 sga_v2_check，不是 v1 的 scenic_guide
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS sga_v2_check DEFAULT CHARSET utf8mb4;"
 
 # 建表（12 张）
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261127001__create_all_tables.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261127001__create_all_tables.sql
 
 # 灌种子（62 条，含演示账号）
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261127001__seed_all.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261127001__seed_all.sql
 
 # 增量迁移（需按编号顺序执行）
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202001__conversation_archive.sql
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261202002__welcome_page_config.sql
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261203001__replace_seed_data_wutongshan.sql
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261207001__guide_core.sql   # v2 导览 9 张表
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261207002__guide_seed.sql        # 68 节点 / 48 路段 / 71 条讲解
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/migration/V20261207003__checkin_log.sql   # 打卡日志
-mysql --default-character-set=utf8mb4 -u root -p scenic_guide < sql/seed/V20261207004__guide_notes.sql        # 核心 20 节点深度档补档
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261202001__conversation_archive.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261202002__welcome_page_config.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261203001__replace_seed_data_wutongshan.sql
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261207001__guide_core.sql   # v2 导览 9 张表
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261207002__guide_seed.sql        # 68 节点 / 48 路段 / 71 条讲解
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/migration/V20261207003__checkin_log.sql   # 打卡日志
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261207004__guide_notes.sql        # 核心 20 节点深度档补档
+mysql --default-character-set=utf8mb4 -u root -p sga_v2_check < sql/seed/V20261208001__welcome_text.sql        # 欢迎语去掉 v1「青岚山」
 
-# 验证
-mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
+# 验证（应为 22 张表，poi 68 行）
+mysql -u root -p sga_v2_check -e "SHOW TABLES; SELECT COUNT(*) FROM poi;"
 ```
 
 > 迁移脚本要按顺序执行：先建表再灌数据，最后执行增量迁移。若提示表已存在，说明库已初始化过，可跳过对应脚本。
@@ -325,13 +310,19 @@ mysql -u root -p scenic_guide -e "SHOW TABLES; SELECT COUNT(*) FROM faq;"
 
 ```bash
 cd backend
-DB_PASSWORD=<你的MySQL密码> mvn spring-boot:run
+DB_URL="jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai" \
+DB_USERNAME=root DB_PASSWORD='<你的MySQL密码>' \
+JWT_SECRET='0123456789abcdef0123456789abcdef' SERVER_PORT=8080 \
+mvn spring-boot:run
 ```
 
 Windows PowerShell 设置环境变量的方式：
 
 ```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
+$env:DB_USERNAME = "root"
 $env:DB_PASSWORD = "<你的MySQL密码>"
+$env:JWT_SECRET = "0123456789abcdef0123456789abcdef"
 cd backend
 mvn spring-boot:run
 ```
@@ -343,7 +334,7 @@ curl http://localhost:8080/actuator/health    # {"status":"UP"}
 curl http://localhost:8080/api/chat/welcome   # 返回欢迎语 JSON
 ```
 
-> dev 配置默认 `DB_URL=jdbc:mysql://localhost:3306/scenic_guide`、`DB_USERNAME=root`，若你的账号/库名不同，用 `DB_URL` / `DB_USERNAME` 环境变量覆盖。
+> `JWT_SECRET` 至少 32 字节；dev 无 Flyway，连错库（如 v1 的 `scenic_guide`）会在访问导览接口时报「表不存在」。
 
 ### 6.4 第四步：启动前端
 
@@ -355,7 +346,9 @@ npm ci                  # 按 package-lock.json 安装依赖，首次约 1~2 分
 npm run dev             # Vite 开发服务器，默认 5173 端口
 ```
 
-浏览器打开 **http://localhost:5173/**，会自动跳转到登录页。前端请求经 Vite 代理（见 `vite.config.ts`）转发到 `http://localhost:8080`，无需手动改 baseURL。
+浏览器打开 **http://localhost:5173/**，未登录先跳登录页；登录后落地 `/home` 首页。
+内容页（首页 / 路线 / 节点讲解）本可免登录浏览，未登录时直接访问 `/home` 也可读。
+前端请求经 Vite 代理（见 `vite.config.ts`）转发到 `http://localhost:8080`，无需手动改 baseURL。
 
 ### 6.5 本地接大模型（可选）
 
@@ -381,6 +374,7 @@ LLM_CLOUD_BASE_URL=https://api.deepseek.com \
 LLM_CLOUD_API_KEY=<你的密钥> \
 LLM_CLOUD_MODEL=deepseek-flash \
 LLM_TIMEOUT_SECONDS=20 \
+DB_URL="jdbc:mysql://localhost:3306/sga_v2_check?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai" \
 DB_PASSWORD=<你的MySQL密码> \
 mvn spring-boot:run
 ```
@@ -408,6 +402,9 @@ mvn spring-boot:run
 | 前端页面能开但接口 500 / 无数据 | 数据库没初始化，回到 6.2 执行建表 + 种子脚本 |
 | 前端接口报 401 | 未登录或 token 过期，重新登录；Swagger 调试点右上角 Authorize 填 Bearer token |
 | 问答一直返回兜底文案 | 未装 Ollama 且未配云端，属预期行为；按 6.5 接模型 |
+| 导览接口报 `Table 'poi' doesn't exist` | 连到了 v1 库 `scenic_guide`，改用 `sga_v2_check` |
+| 方案全灰并给封闭原因 | 管理端改过实时状态没改回 `NORMAL`，到 `/admin/realtime` 恢复 |
+| 刷新后首页停在中部 | 老版本布局 bug，已修（`.app.has-nav` 固定视口高度）；强制刷新即可 |
 | 端口被占用 | 8080/5173 被其他程序占用，关掉占用进程；后端可用 `SERVER_PORT` 环境变量改端口，前端改 `vite.config.ts` 的 `server.port` |
 
 ---
@@ -523,9 +520,10 @@ V20261207001__guide_core.sql                      # 建导览 9 张表
 V20261207002__guide_seed.sql                      # 68 节点 / 48 路段 / 71 条讲解
 V20261207003__checkin_log.sql                     # 打卡日志表
 V20261207004__guide_notes.sql                     # 核心 20 节点深度档补档
+V20261208001__welcome_text.sql                     # 欢迎语修正
 ```
 
-生产（prod profile）走 Flyway，对应文件为 `backend/src/main/resources/db/migration/V5–V9`，启动自动执行；
+生产（prod profile）走 Flyway，对应文件为 `backend/src/main/resources/db/migration/V1–V10`，启动自动执行；
 dev profile 关闭 Flyway，需按上表手工导入（见 §6.2）。
 
 ### 9.3 测试与验收
