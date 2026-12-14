@@ -1,0 +1,4 @@
+[languages.java]
+jdk = 'C:\Users\wukning\AppData\Local\mise\installs\java\latest\bin'
+[languages.java.maven]
+home = 'C:\Users\wukning\AppData\Local\mise\installs\maven\latest\apache-maven-3.9.16'

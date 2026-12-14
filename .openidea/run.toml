@@ -1,0 +1,18 @@
+[[configurations]]
+id = "application:backend:com.scenic.guide.ScenicGuideApplication"
+name = "ScenicGuideApplication"
+kind = "spring-boot"
+command = "java"
+args = ["-cp", "${classpath}", "com.scenic.guide.ScenicGuideApplication"]
+module = "backend"
+debug-adapter = "java-debug"
+env-files = [".env"]
+
+[[configurations]]
+id = "maven:package:backend"
+name = "backend: mvn package"
+kind = "maven"
+command = "mvn"
+args = ["package"]
+cwd = "backend"
+env-files = [".env"]
