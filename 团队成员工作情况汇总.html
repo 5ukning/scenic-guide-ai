@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScenicGuideAI 任务与执行人对照表</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb;
+    --accent:#2563eb; --accent-soft:#eff6ff;
+    --c1:#2563eb; --c1b:#dbeafe; --c2:#7c3aed; --c2b:#ede9fe;
+    --c3:#0891b2; --c3b:#cffafe; --c4:#db2777; --c4b:#fce7f3; --c0:#9ca3af; --c0b:#f3f4f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+  .wrap{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+  header h1{margin:0 0 6px;font-size:26px;font-weight:700;letter-spacing:.5px}
+  header p{margin:0;color:var(--sub);font-size:13px}
+  .badge{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:2px 9px;font-size:12px;font-weight:600;margin-right:8px}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:24px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card .num{font-size:30px;font-weight:700;line-height:1.1}
+  .card .lbl{color:var(--sub);font-size:12px;margin-top:4px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:20px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  section h2{margin:0 0 4px;font-size:18px}
+  section .desc{color:var(--sub);font-size:12px;margin:0 0 16px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+  th{background:#f9fafb;color:var(--sub);font-weight:600;font-size:12px;position:sticky;top:0}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fafbff}
+  .tid{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--sub);font-size:12px;white-space:nowrap}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .p1{background:var(--c1b);color:var(--c1)} .p2{background:var(--c2b);color:var(--c2)}
+  .p3{background:var(--c3b);color:var(--c3)} .p4{background:var(--c4b);color:var(--c4)}
+  .p0{background:var(--c0b);color:#6b7280}
+  .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:120px}
+  .bar>i{display:block;height:100%;border-radius:4px}
+  .numcell{font-variant-numeric:tabular-nums;font-weight:600}
+  .map{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 4px}
+  .map span{background:#f9fafb;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px}
+  .map b{color:var(--accent)}
+  .note{font-size:12px;color:var(--sub);margin-top:12px;padding:10px 12px;background:#f9fafb;border-left:3px solid var(--accent);border-radius:4px}
+  .scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .scroll table th{top:0}
+  .legend{font-size:12px;color:var(--sub);margin-bottom:10px}
+  code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px}
+  @media(max-width:720px){.cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ScenicGuideAI · 任务与执行人对照总结</h1>
+    <p><span class="badge">数据源</span>项目任务列表（77 条） · 本地仓库 <code>D:\scenic-guide-ai</code> commit 统计 · 生成于 2026-12-14</p>
+  </header>
+
+  <div class="cards" id="cards"></div>
+
+  <section>
+    <h2>一、详细任务：执行人</h2>
+    <p class="desc">共 <b id="cnt-detail"></b> 条任务，按项目编号排序。</p>
+    <div class="legend">点击表头可按列排序</div>
+    <div class="scroll">
+      <table id="t-detail">
+        <thead><tr><th style="width:74px">编号</th><th>任务名称</th><th style="width:110px">状态</th><th style="width:120px">执行人</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>二、执行人：任务数量</h2>
+    <p class="desc">按分配到的任务数统计。</p>
+    <table id="t-taskcount">
+      <thead><tr><th style="width:160px">执行人</th><th style="width:90px">任务数量</th><th>占比</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>三、执行人：本地 Commit 数</h2>
+    <p class="desc">仓库 <code>D:\scenic-guide-ai</code>；按邮箱将 Git 作者别名归一到同一人。<b>伍开宁一栏为「净提交数」</b>：<code>git log --all --no-merges --author=本人</code>，即剔除其合并 PR 时产生的 93 次 merge commit，只保留本人实际编写的代码提交。</p>
+    <table id="t-commit">
+      <thead><tr><th style="width:160px">执行人</th><th style="width:90px">Commit 数</th><th>占比</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+  // 显示名 -> 真实姓名
+  const NAME_MAP = {"㊣":"伍开宁","Eternal.":"林晓芳","黄油":"黄瑶","薄荷信":"王幸怡"};
+  const STYLE = {
+    "伍开宁":{cls:"p1",color:"var(--c1)"},
+    "林晓芳":{cls:"p2",color:"var(--c2)"},
+    "黄瑶":{cls:"p3",color:"var(--c3)"},
+    "王幸怡":{cls:"p4",color:"var(--c4)"}
+  };
+  // 任务原始数据：编号 | 名称 | 状态 | 执行人(项目显示名)
+  const TASKS = [
+    ["T-V2-28","Docker 部署冒烟验证","done",["㊣"]],
+    ["T-V2-27","文档与演示脚本更新","done",["㊣"]],
+    ["T-V2-26","十项验收自测与测试报告","done",["㊣"]],
+    ["T-V2-25","单测补齐（后端 service / 前端 vitest）","done",["㊣"]],
+    ["T-V2-17","讲解三档核验与深度档扩充（F9）","done",["薄荷信"]],
+    ["T-V2-21","分享卡 V-17","done",["薄荷信"]],
+    ["T-V2-20","对话副功能改造（F10）","done",["薄荷信"]],
+    ["T-V2-24","管理端实时状态维护 A-11","done",["㊣"]],
+    ["T-V2-23","管理端节点与路段维护 A-10","done",["㊣"]],
+    ["T-V2-22","我的行程 V-18（版本链 / 恢复 / 下次清单）","done",["㊣"]],
+    ["T-V2-15","分队模式（F6）","done",["Eternal."]],
+    ["T-V2-18","实时状态与兜底（F11）","done",["薄荷信"]],
+    ["T-V2-19","求助一级入口","done",["薄荷信"]],
+    ["T-V2-16","变更确认页 V-15 + 双轨路线条","done",["黄油"]],
+    ["T-V2-14","变更与重新规划（F5）","done",["Eternal."]],
+    ["T-V2-13","决策点干预（F4）","done",["Eternal."]],
+    ["T-V2-12","成绩单页 V-16 + 剖面图","done",["薄荷信"]],
+    ["T-V2-11","结算接口","done",["薄荷信"]],
+    ["T-V2-10","节点卡浮层 V-13","done",["黄油"]],
+    ["T-V2-09","行进主屏 V-12","done",["黄油"]],
+    ["T-V2-07","方案选择页 V-11","done",["黄油"]],
+    ["T-V2-08","行进进度接口（checkin / 校正 / 数据条）","done",["Eternal."]],
+    ["T-V2-06","入口选择页 V-10","done",["黄油"]],
+    ["T-V2-05","行程创建与方案生成接口","done",["Eternal."]],
+    ["T-V2-04","路网图服务与路径算法","done",["Eternal."]],
+    ["T-V2-02","迁移与种子（9 表 + 68 节点 + 48 路段 + 讲解）","done",["㊣"]],
+    ["T-V2-03","节点与路段只读接口","done",["㊣"]],
+    ["T-V2-01","接口契约 v2 定稿","done",["㊣"]],
+    ["T-M5-04","M5 账号权限表","done",["㊣"]],
+    ["T-D01","迁移与种子数据","done",["㊣"]],
+    ["T-M1-04","M1 表结构","done",["㊣"]],
+    ["T-P01","需求文档复核","done",["㊣"]],
+    ["T-M2-03","M2 表结构确认","done",["㊣"]],
+    ["T-D02","ER 图","done",["㊣"]],
+    ["T-C05","工程化配置","done",["㊣"]],
+    ["T-M4-04","M4 表结构","done",["㊣"]],
+    ["T-A01","契约初稿","done",["㊣"]],
+    ["T-M5-01","登录页 / 后台首页","done",["㊣"]],
+    ["T-P02","原型图制作","done",["㊣"]],
+    ["T-M3-04","M3 表结构","done",["㊣"]],
+    ["T-I02","指标验证","done",["㊣"]],
+    ["T-I01","模块联调","done",["㊣"]],
+    ["T-M5-05b","配置测试","done",["薄荷信"]],
+    ["T-M5-03b","配置接口","done",["薄荷信"]],
+    ["T-M5-02","系统配置页","done",["黄油"]],
+    ["T-M4-05","统计测试","done",["黄油"]],
+    ["T-M4-06","满意度评价接口","done",["Eternal."]],
+    ["T-M4-03","统计接口","done",["Eternal."]],
+    ["T-M4-01","会话列表 / 消息详情","done",["薄荷信"]],
+    ["T-M4-02","运营统计页","done",["黄油"]],
+    ["T-M3-05","路线测试","done",["薄荷信"]],
+    ["T-M3-02","路线详情页","done",["黄油"]],
+    ["T-M3-03","路线接口","done",["黄油"]],
+    ["T-M3-01","路线推荐页","done",["黄油"]],
+    ["T-M2-05","问答指标","done",["Eternal."]],
+    ["T-M2-04","问答测试","done",["Eternal."]],
+    ["T-M2-02","问答接口","done",["Eternal."]],
+    ["T-M1-05","知识库测试","done",["薄荷信"]],
+    ["T-M2-06","本地大模型接入","done",["薄荷信"]],
+    ["T-M2-01","问答页","done",["薄荷信"]],
+    ["T-M1-03","知识库接口","done",["薄荷信"]],
+    ["T-M1-02","FAQ 管理页","done",["黄油"]],
+    ["M-02","现场可演示","done",["黄油"]],
+    ["T-M1-01","文档管理页","done",["黄油"]],
+    ["M-01","中期四项材料齐备","done",["黄油"]],
+    ["T-S03","一条样板链路","done",["Eternal."]],
+    ["T-S04","骨架冻结","done",["Eternal."]],
+    ["T-M5-05a","鉴权测试","done",["Eternal."]],
+    ["T-M5-03a","登录 / 退出接口","done",["Eternal."]],
+    ["T-C04","通用组件","done",["㊣"]],
+    ["T-C03","动态路由与菜单","done",["㊣"]],
+    ["T-C02","前端请求封装","done",["㊣"]],
+    ["T-C01","统一返回体与错误码","done",["㊣"]],
+    ["T-S02","前后端骨架","done",["㊣"]],
+    ["T-S01","技术选型定版","done",["㊣"]]
+  ];
+  // commit 数据由 git log --all 按邮箱归一
+  const COMMITS = {
+    "伍开宁":{n:59,aliases:["wukning 46","5kning 10","伍开宁 3"],email:"1811544550@qq.com"},
+    "林晓芳":{n:41,aliases:["林晓芳 30","linxiaofang2507040111 10","linxiaofang 1"],email:"2193904606@qq.com"},
+    "黄瑶":{n:41,aliases:["黄瑶 35","huangyao 6"],email:"3459445896@qq.com"},
+    "王幸怡":{n:41,aliases:["王幸怡 26","wangxingyi 8","wangxingyi1120 7"],email:"2328872809@qq.com"}
+  };
+  const PEOPLE = Object.keys(COMMITS);
+  const real = list => list.map(x=>NAME_MAP[x]||x).join("、");
+  const pill = name => `<span class="pill ${STYLE[name].cls}">${name}</span>`;
+  const STATUS = {done:"已完成",claim:"待认领",running:"进行中",paused:"暂停"};
+
+  // 统计任务数
+  const taskCount = {"伍开宁":0,"林晓芳":0,"黄瑶":0,"王幸怡":0};
+  TASKS.forEach(t=>{ const r=real(t[3]); taskCount[r]=(taskCount[r]||0)+1; });
+  const totalTasks=TASKS.length;
+  const assigned=totalTasks;
+
+  // 概览卡片
+  document.getElementById("cards").innerHTML=[
+    [totalTasks,"任务总数"],[assigned,"已分配任务"]
+  ].map(([n,l])=>`<div class="card"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join("");
+
+  // 明细表
+  document.getElementById("cnt-detail").textContent=totalTasks;
+  const tb=document.querySelector("#t-detail tbody");
+  tb.innerHTML=TASKS.map(t=>{
+    const r=real(t[3]);
+    return `<tr><td class="tid">${t[0]}</td><td>${t[1]}</td><td>${STATUS[t[2]]||t[2]}</td><td>${pill(r)}</td></tr>`;
+  }).join("");
+
+  // 任务数量表
+  const maxTask=Math.max(...Object.values(taskCount));
+  document.querySelector("#t-taskcount tbody").innerHTML=
+    Object.entries(taskCount).map(([p,n])=>
+      `<tr><td>${pill(p)}</td><td class="numcell">${n}</td><td><div class="bar"><i style="width:${n/maxTask*100}%;background:${STYLE[p].color}"></i></div></td></tr>`
+    ).join("");
+
+  // commit 表
+  const maxC=Math.max(...PEOPLE.map(p=>COMMITS[p].n));
+  document.querySelector("#t-commit tbody").innerHTML=PEOPLE.map(p=>{
+    const c=COMMITS[p];
+    return `<tr><td>${pill(p)}</td><td class="numcell">${c.n}</td><td><div class="bar"><i style="width:${c.n/maxC*100}%;background:${STYLE[p].color}"></i></div></td></tr>`;
+  }).join("");
+
+  // 排序
+  document.querySelectorAll("#t-detail th").forEach((th,i)=>{
+    th.style.cursor="pointer"; let asc=true;
+    th.addEventListener("click",()=>{
+      const rows=[...tb.rows];
+      rows.sort((a,b)=>{
+        const x=a.cells[i].textContent.trim(),y=b.cells[i].textContent.trim();
+        return (x===y?0:(x>y?1:-1))*(asc?1:-1);
+      });
+      asc=!asc; rows.forEach(r=>tb.appendChild(r));
+    });
+  });
+</script>
+</body>
+</html>

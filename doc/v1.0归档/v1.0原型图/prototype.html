@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>景区智能导览 · 界面原型</title>
+<style>
+  :root{
+    --brand:#12907a; --brand-dark:#0c7562; --brand-light:#e9f6f2;
+    --text:#1b1f23; --muted:#9aa0a6; --line:#e8ebed; --bg:#fff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  body{
+    min-height:100vh; background:#eef1f4; color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px;
+  }
+  .prototype-bar{
+    width:390px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+    font-size:12px; color:#667085;
+  }
+  .prototype-bar b{margin-right:4px; color:#344054}
+  .prototype-bar button{
+    border:1px solid #d0d5dd; background:#fff; color:#344054; border-radius:6px;
+    padding:4px 8px; font-size:12px; cursor:pointer;
+  }
+  .prototype-bar button:hover{border-color:var(--brand); color:var(--brand)}
+  .prototype-bar button.admin-entry{background:var(--brand); color:#fff; border-color:var(--brand)}
+  .phone{
+    position:relative; width:390px; height:844px; background:var(--bg);
+    border-radius:36px; box-shadow:0 12px 40px rgba(16,24,40,.18); overflow:hidden;
+  }
+  .statusbar{
+    position:absolute; top:0; left:0; right:0; height:44px; z-index:30;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 24px; font-size:13px; font-weight:600;
+  }
+  .status-icons{display:flex; align-items:center; gap:5px}
+  .dot{width:5px; height:5px; border-radius:50%; background:currentColor}
+  .battery{width:20px; height:10px; border:1.5px solid currentColor; border-radius:3px; position:relative}
+  .battery::after{content:""; position:absolute; left:1.5px; top:1.5px; bottom:1.5px; width:70%; background:currentColor; border-radius:1px}
+  body.clean .prototype-bar{display:none}
+  .home-indicator{
+    position:absolute; bottom:7px; left:50%; transform:translateX(-50%);
+    width:134px; height:5px; border-radius:3px; background:#d8dce0; z-index:40;
+  }
+  .page{
+    position:absolute; inset:0; display:none; flex-direction:column;
+    padding:44px 24px 24px; background:#fff;
+  }
+  .page.active{display:flex; animation:fade .22s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  .btn{
+    width:100%; height:52px; border-radius:26px; border:1px solid var(--line);
+    background:#fff; font-size:16px; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .btn.primary{background:var(--brand); color:#fff; border-color:var(--brand)}
+  .btn.primary:active{background:var(--brand-dark)}
+  .btn.outline:active{background:#f7f8fa}
+  .btn svg,.icon-btn svg,.round-btn svg,.tag svg{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+  .icon-btn,.round-btn{
+    border:0; background:transparent; cursor:pointer; color:#2b3036;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .icon-btn{width:36px; height:36px}
+  .round-btn{width:42px; height:42px; border:1px solid var(--line); border-radius:50%; background:#fff}
+  .logo{color:var(--brand); width:64px; height:64px; display:flex; align-items:center; justify-content:center}
+  .logo svg{width:100%; height:100%}
+  .logo.small{width:48px; height:48px}
+  .logo.tiny{width:44px; height:44px}
+
+  /* 登录页 */
+  .login-help{margin-left:auto; font-size:14px; color:var(--muted); cursor:pointer}
+  .login-brand{margin:110px auto 0; text-align:center}
+  .login-brand .name{font-size:34px; font-weight:700; letter-spacing:1px; color:var(--brand); margin-top:10px}
+  .login-bottom{margin-top:120px; padding-bottom:8px}
+  .phone-row{display:flex; align-items:center; justify-content:center; gap:10px}
+  .phone-num{font-size:28px; font-weight:700; letter-spacing:1px}
+  .chip{background:#f2f4f6; border:0; border-radius:12px; padding:5px 10px; font-size:13px; color:#5c6470; cursor:pointer}
+  .phone-note{text-align:center; color:var(--muted); font-size:13px; margin:12px 0 30px}
+  .login-bottom .btn{margin-bottom:14px}
+  .agreement{display:flex; align-items:flex-start; gap:8px; font-size:12px; color:#8b929a; line-height:1.7; padding:0 8px; margin-top:140px; cursor:pointer}
+  .agreement input{display:none}
+  .checkbox{width:16px; height:16px; border:1.5px solid #c8cdd3; border-radius:50%; flex:none; margin-top:2px}
+  .agreement input:checked + .checkbox{background:var(--brand); border-color:var(--brand); box-shadow:inset 0 0 0 3px #fff}
+  .agreement a{color:#4a5561; text-decoration:none}
+
+  /* 账号密码页 */
+  .account-top{display:flex; align-items:center; justify-content:space-between; height:44px}
+  .account-top .title{font-size:16px; font-weight:600}
+  .account-top .placeholder{width:36px}
+  .account-body{flex:1; display:flex; flex-direction:column; margin-top:36px}
+  .account-hero{text-align:center}
+  .account-hero .logo{width:56px; height:56px; margin:0 auto 14px}
+  .account-hero h2{font-size:26px; font-weight:700}
+  .account-hero p{font-size:13px; color:var(--muted); margin-top:8px}
+  .account-form{margin-top:38px}
+  .field{display:flex; align-items:center; height:52px; border:1px solid var(--line); border-radius:26px; padding:0 16px; margin-bottom:16px}
+  .field svg{width:19px; height:19px; stroke:#9aa0a6; fill:none; stroke-width:1.8; flex:none; margin-right:10px}
+  .field input{flex:1; min-width:0; border:0; outline:0; font-size:15px; background:transparent; color:var(--text)}
+  .field input::placeholder{color:#a8aeb5}
+  .field:focus-within{border-color:var(--brand)}
+  .field-eye{border:0; background:transparent; color:#a0a6ad; cursor:pointer; padding:0; display:flex}
+  .field-eye svg{width:20px; height:20px; margin:0}
+  .account-extra{display:flex; justify-content:flex-end; margin:-2px 4px 20px; font-size:13px}
+  .account-extra a{color:var(--brand); text-decoration:none}
+  .account-foot{margin-top:auto; text-align:center; font-size:12px; color:#a8aeb5; padding-bottom:8px}
+  .account-foot a{color:var(--muted); text-decoration:none}
+
+  /* 设置页 */
+  .settings-top{display:flex; align-items:center; justify-content:space-between; height:44px}
+  .settings-top .title{font-size:16px; font-weight:600}
+  .settings-top .placeholder{width:36px}
+  .settings-body{margin-top:40px}
+  .settings-note{text-align:center; font-size:13px; color:var(--muted); line-height:1.8; margin-bottom:30px}
+  .logout-btn{width:100%; height:50px; border:1px solid #f2d5d5; border-radius:25px; background:#fff; color:#d64545; font-size:15px; font-weight:600; cursor:pointer}
+  .logout-btn:active{background:#fff5f5}
+
+  /* 管理员首页 */
+  .admin-top{display:flex; align-items:center; gap:4px; height:44px}
+  .admin-top .spacer{flex:1}
+  .admin-top .title{font-size:16px; font-weight:600}
+  .admin-scroll{flex:1; overflow-y:auto; padding:8px 0 16px}
+  .admin-welcome{background:var(--brand-light); border-radius:16px; padding:18px; margin:10px 0 24px}
+  .admin-welcome h2{font-size:18px; font-weight:700; color:var(--brand-dark)}
+  .admin-welcome p{font-size:13px; color:#6b8f85; margin-top:6px}
+  .admin-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .admin-card{border:1px solid var(--line); border-radius:14px; padding:16px 14px; cursor:pointer; transition:background .15s}
+  .admin-card:active{background:#f7f8fa}
+  .admin-card svg{width:26px; height:26px; stroke:var(--brand); fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+  .admin-card h4{font-size:14px; font-weight:700; margin-top:12px}
+  .admin-card p{font-size:12px; color:var(--muted); margin-top:4px; line-height:1.5}
+
+  /* 统计页 */
+  .period-tabs{display:flex; gap:8px; margin:10px 0 18px}
+  .period-tab{border:1px solid var(--line); background:#fff; border-radius:16px; padding:6px 14px; font-size:13px; color:#5b6670; cursor:pointer}
+  .period-tab.on{background:var(--brand); border-color:var(--brand); color:#fff}
+  .stat-cards{display:flex; gap:10px; margin-bottom:24px}
+  .stat-card{flex:1; background:#f6f8f9; border-radius:12px; padding:14px 10px; text-align:center}
+  .stat-card strong{display:block; font-size:22px; color:var(--brand)}
+  .stat-card span{font-size:12px; color:var(--muted)}
+  .bar-row{margin-bottom:14px}
+  .bar-row .label{display:flex; justify-content:space-between; font-size:13px; color:#4b5563; margin-bottom:6px}
+  .bar-track{height:8px; background:#eef1f2; border-radius:4px; overflow:hidden}
+  .bar-fill{height:100%; background:var(--brand); border-radius:4px}
+  .conv-item{border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; cursor:pointer}
+  .conv-item:active{background:#f7f8fa}
+  .conv-item h4{font-size:14px; font-weight:600}
+  .conv-item p{font-size:12px; color:var(--muted); margin-top:5px; display:flex; gap:12px}
+  .msg-bubble{max-width:82%; padding:10px 14px; border-radius:14px; font-size:13px; line-height:1.6; margin-bottom:12px}
+  .msg-bubble.user{align-self:flex-end; background:var(--brand-light)}
+  .msg-bubble.ai{align-self:flex-start; background:#f4f5f7}
+
+  /* 知识库页 */
+  .kb-top{display:flex; align-items:center; gap:4px; height:44px}
+  .kb-top .spacer{flex:1}
+  .kb-top .title{font-size:16px; font-weight:600}
+  .kb-scroll{flex:1; overflow-y:auto; padding:8px 0 16px}
+  .kb-stat{display:flex; gap:10px; margin:10px 0 20px}
+  .kb-stat div{flex:1; background:#f6f8f9; border-radius:12px; padding:12px; text-align:center}
+  .kb-stat strong{display:block; font-size:20px; color:var(--brand)}
+  .kb-stat span{font-size:12px; color:var(--muted)}
+  .kb-actions{display:flex; gap:10px; margin-bottom:20px}
+  .kb-actions .btn{height:44px; font-size:14px}
+  .kb-doc{border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px; display:flex; align-items:center; gap:12px; cursor:pointer}
+  .kb-doc:active{background:#f7f8fa}
+  .kb-icon{width:38px; height:38px; border-radius:10px; background:var(--brand-light); color:var(--brand); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none}
+  .kb-info{flex:1; min-width:0}
+  .kb-info h4{font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .kb-info p{font-size:12px; color:var(--muted); margin-top:4px}
+  .kb-form-field{margin-bottom:18px}
+  .kb-form-field label{display:block; font-size:13px; color:#5b6670; margin-bottom:8px}
+  .kb-form-field input,.kb-form-field textarea{
+    width:100%; border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+    font-size:14px; outline:none; background:#fff; color:var(--text); font-family:inherit;
+  }
+  .kb-form-field textarea{min-height:120px; resize:none; line-height:1.6}
+  .kb-form-field input:focus,.kb-form-field textarea:focus{border-color:var(--brand)}
+  .kb-tabs{display:flex; gap:6px; margin:8px 0 0}
+  .kb-tab{flex:1; height:36px; border:1px solid var(--line); background:#fff; color:#5b6670; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer}
+  .kb-tab.active{background:var(--brand-light); border-color:#a9dbce; color:var(--brand)}
+  .kb-panel{display:none}
+  .kb-panel.active{display:block}
+  .faq-item{border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px; cursor:pointer}
+  .faq-item h4{font-size:14px; font-weight:600; line-height:1.5}
+  .faq-item p{font-size:12px; color:#8a9199; line-height:1.6; margin-top:6px}
+  .faq-meta{display:flex; gap:8px; margin-top:8px}
+  .faq-meta span{font-size:11px; color:var(--muted); background:#f2f4f6; border-radius:8px; padding:2px 8px}
+
+  /* 路线页 */
+  .route-top{display:flex; align-items:center; gap:4px; height:44px}
+  .route-top .spacer{flex:1}
+  .route-top .title{font-size:16px; font-weight:600}
+  .route-scroll{flex:1; overflow-y:auto; padding:8px 0 16px}
+  .route-hint{font-size:13px; color:var(--muted); line-height:1.7; margin:10px 0 18px}
+  .interest-row{display:flex; flex-wrap:wrap; gap:10px}
+  .interest{border:1px solid var(--line); background:#fff; border-radius:18px; padding:8px 14px; font-size:13px; color:#5b6670; cursor:pointer; display:flex; align-items:center; gap:6px}
+  .interest.on{background:var(--brand-light); border-color:#a9dbce; color:var(--brand)}
+  .interest svg{width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.8}
+  .route-section-title{font-size:15px; font-weight:700; margin:28px 0 12px}
+  .route-card{border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; cursor:pointer; transition:background .15s}
+  .route-card:active{background:#f7f8fa}
+  .route-card h3{font-size:15px; font-weight:700; margin-bottom:6px}
+  .route-card .meta{font-size:12px; color:var(--muted); display:flex; gap:14px}
+  .route-card p{font-size:13px; color:#7a828b; line-height:1.6; margin-top:8px}
+  .route-cover{height:120px; border-radius:16px; background:linear-gradient(135deg,#bfe3d8,#8ec9b6); display:flex; align-items:center; justify-content:center; color:#fff; margin-bottom:18px}
+  .route-cover svg{width:72px; height:72px}
+  .detail-meta{display:flex; gap:18px; font-size:13px; color:var(--muted); margin:10px 0 20px}
+  .spot{display:flex; gap:12px; padding:12px 0}
+  .spot-dot{width:24px; height:24px; border-radius:50%; background:var(--brand-light); color:var(--brand); font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none}
+  .spot h4{font-size:14px; font-weight:700}
+  .spot p{font-size:12px; color:#8a9199; line-height:1.7; margin-top:4px}
+
+  /* 欢迎页 */
+  .welcome-logo{margin-top:60px}
+  .welcome-title{font-size:36px; font-weight:800; line-height:1.28; margin-top:26px}
+  .intro{margin-top:36px}
+  .intro h3{font-size:17px; font-weight:700; margin-bottom:10px}
+  .intro p{font-size:14px; line-height:1.85; color:#8a9199}
+  .welcome-btn{margin-top:auto}
+
+  /* 对话页 */
+  .main-tabs{display:flex; justify-content:center; gap:4px; margin:2px auto 10px; background:#f2f4f6; border-radius:18px; padding:4px; width:max-content}
+  .main-tab{border:0; background:transparent; color:#7a828b; border-radius:14px; padding:7px 18px; font-size:13px; cursor:pointer}
+  .main-tab.active{background:#fff; color:var(--brand); font-weight:600; box-shadow:0 1px 4px rgba(16,24,40,.08)}
+  .chat-top{display:flex; align-items:center; gap:4px; height:44px}
+  .chat-top .spacer,.composer-tools .spacer{flex:1}
+  .chat-thread{flex:1; display:flex; flex-direction:column; justify-content:center; gap:14px; overflow-y:auto; padding:12px 0}
+  .empty{text-align:center}
+  .empty .logo{margin:0 auto 16px}
+  .empty p{font-size:18px; font-weight:700}
+  .bubble{max-width:78%; padding:10px 14px; border-radius:16px; font-size:14px; line-height:1.6}
+  .bubble.user{align-self:flex-end; background:var(--brand-light)}
+  .bubble.ai{align-self:flex-start; background:#f5f6f8}
+  .composer{
+    display:flex; flex-direction:column; gap:12px;
+    border:1px solid var(--line); border-radius:22px; padding:12px 12px 10px;
+    box-shadow:0 4px 20px rgba(16,24,40,.06); margin-bottom:22px;
+  }
+  .composer input{
+    width:100%; border:0; outline:0; font-size:15px; color:var(--text);
+    background:transparent; padding:2px 4px;
+  }
+  .composer input::placeholder{color:#a8aeb5}
+  .composer-tools{display:flex; align-items:center; gap:8px}
+  .composer .tag{
+    border:1px solid var(--line); background:#fff; color:#5b6670;
+    border-radius:16px; padding:7px 10px; font-size:13px; cursor:pointer;
+    display:flex; align-items:center; gap:5px; white-space:nowrap;
+  }
+  .tag.on{background:var(--brand-light); border-color:#a9dbce; color:var(--brand)}
+  .composer .tag svg{width:16px; height:16px; flex:none}
+  .composer .round-btn{width:42px; height:42px}
+
+  /* 历史抽屉 */
+  .mask{position:absolute; inset:0; background:rgba(16,24,40,.28); opacity:0; pointer-events:none; transition:opacity .25s; z-index:50}
+  .mask.show{opacity:1; pointer-events:auto}
+  .drawer{
+    position:absolute; top:0; bottom:0; left:0; width:85%; background:#fff; z-index:60;
+    transform:translateX(-100%); transition:transform .25s ease;
+    display:flex; flex-direction:column; padding:56px 16px 20px;
+    box-shadow:4px 0 24px rgba(16,24,40,.12);
+  }
+  .drawer.open{transform:none}
+  .search{display:flex; align-items:center; gap:8px; background:#f4f5f7; border-radius:20px; padding:10px 14px; color:#9aa0a6}
+  .search svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8}
+  .search input{border:0; outline:0; background:transparent; font-size:14px; width:100%; color:var(--text)}
+  .select-header{display:none; align-items:center; padding-bottom:20px; gap:12px}
+  .select-header .title{font-size:20px; font-weight:700; color:var(--text); flex:1}
+  .select-all{border:1px solid var(--line); background:#fff; color:var(--brand); border-radius:14px; padding:6px 10px; font-size:13px; cursor:pointer}
+  .select-all:active{background:var(--brand-light)}
+  .select-close{width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:#fff; color:#8b929a; display:flex; align-items:center; justify-content:center; cursor:pointer}
+  .select-close svg{width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2}
+  .drawer.managing .select-header{display:flex}
+  .drawer.managing .search{display:none}
+  .group-head{display:flex; align-items:center; justify-content:space-between; color:#8b929a; font-size:13px; margin:26px 8px 10px}
+  .drawer.managing .group-head{margin-top:0}
+  .group-head svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8}
+  .manage-btn{border:0; background:transparent; color:inherit; cursor:pointer; padding:2px; border-radius:4px; display:flex}
+  .manage-btn:active{background:rgba(16,24,40,.1)}
+  .drawer.managing .manage-btn{display:none}
+  .session.archived{opacity:.5}
+  .session{
+    position:relative; display:flex; align-items:center; justify-content:space-between;
+    padding:13px 14px; border-radius:14px; font-size:14px; cursor:pointer; color:#3c434b;
+  }
+  .session.active{background:var(--brand-light); color:var(--brand); font-weight:600}
+  .drawer.managing .session{padding-left:40px}
+  .drawer.managing .session::before{
+    content:""; position:absolute; left:12px; top:50%; transform:translateY(-50%);
+    width:18px; height:18px; border:1.5px solid #c8cdd3; border-radius:50%;
+  }
+  .drawer.managing .session.checked::before{background:var(--brand); border-color:var(--brand); box-shadow:inset 0 0 0 3px #fff}
+  .drawer.managing .session .more{display:none}
+  .more{border:0; background:transparent; color:#a0a6ad; cursor:pointer; font-size:16px; letter-spacing:2px; padding:0 4px}
+  .drawer-footer{margin-top:auto; display:flex; align-items:center; gap:10px; padding:12px 6px 8px; cursor:pointer; border-radius:12px; transition:background .15s; user-select:none}
+  .drawer-footer:active{background:rgba(16,24,40,.08)}
+  .drawer.managing .drawer-footer{display:none}
+  .manage-bar{display:none; margin-top:auto; border-top:1px solid var(--line); padding:14px 0 8px}
+  .drawer.managing .manage-bar{display:flex}
+  .manage-bar button{flex:1; border:0; background:transparent; color:#5b6670; font-size:15px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer}
+  .manage-bar button svg{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8}
+  .manage-bar .divider{width:1px; background:var(--line)}
+  .avatar{width:36px; height:36px; border-radius:50%; background:#d8e8e3; color:var(--brand-dark); display:flex; align-items:center; justify-content:center}
+  .avatar svg{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8}
+  .footer-gear{width:36px; height:36px; display:flex; align-items:center; justify-content:center; color:#a0a6ad}
+  .footer-gear svg{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8}
+
+  .toast{
+    position:absolute; left:50%; bottom:110px; transform:translateX(-50%);
+    background:rgba(28,32,36,.86); color:#fff; font-size:13px; padding:8px 14px;
+    border-radius:18px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:80; white-space:nowrap;
+  }
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="prototype-bar">
+  <b>原型导航</b>
+  <button onclick="showPage('page-login')">登录页</button>
+  <button onclick="showPage('page-account')">账号密码页</button>
+  <button onclick="showPage('page-welcome')">欢迎页</button>
+  <button onclick="showPage('page-chat')">对话页</button>
+  <button onclick="showPage('page-chat');openDrawer()">历史抽屉</button>
+  <button onclick="showPage('page-settings')">设置页</button>
+  <button class="admin-entry" onclick="showPage('page-admin')">管理员首页</button>
+  <button onclick="showPage('page-route')">路线推荐</button>
+  <button onclick="showPage('page-route-detail')">路线详情</button>
+  <button class="admin-entry" onclick="showPage('page-kb')">知识库管理</button>
+  <button class="admin-entry" onclick="showPage('page-kb-edit')">文档编辑</button>
+  <button class="admin-entry" onclick="showPage('page-stats')">运营统计</button>
+  <button class="admin-entry" onclick="showPage('page-stats-sessions')">会话记录</button>
+  <button class="admin-entry" onclick="showPage('page-stats-detail')">消息详情</button>
+  <button class="admin-entry" onclick="showPage('page-route-config')">路线配置</button>
+  <button class="admin-entry" onclick="showPage('page-welcome-config')">欢迎语配置</button>
+  <span>（页面内按钮也可直接跳转）</span>
+</div>
+
+<div class="phone">
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="status-icons">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="battery"></span>
+    </span>
+  </div>
+
+  <!-- 登录页 -->
+  <section class="page active" id="page-login">
+    <div class="login-help" id="login-help" onclick="toast('帮助中心')">帮助</div>
+    <div class="login-brand" id="login-brand">
+      <div class="logo" id="login-logo">
+        <svg viewBox="0 0 64 64"><path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor"/><path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <div class="name" id="login-brand-name">智游</div>
+    </div>
+    <div class="login-bottom" id="login-bottom">
+      <div class="phone-note" id="login-note">选择身份进入景区导览</div>
+      <button class="btn outline" id="login-visitor-btn" onclick="goAccount('游客登录')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        游客登录
+      </button>
+      <button class="btn outline" id="login-admin-btn" onclick="goAccount('管理员登录')">
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        管理员登录
+      </button>
+      <label class="agreement" id="login-agreement">
+        <input type="checkbox" id="agree"><span class="checkbox"></span>
+        <span>我已阅读并同意 <a href="javascript:;" onclick="toast('用户协议')">用户协议</a>、<a href="javascript:;" onclick="toast('隐私政策')">隐私政策</a> 与 <a href="javascript:;" onclick="toast('认证服务条款')">认证服务条款</a></span>
+      </label>
+    </div>
+  </section>
+
+  <!-- 账号密码页 -->
+  <section class="page" id="page-account">
+    <div class="account-top" id="account-top">
+      <button class="icon-btn" id="account-back-btn" onclick="showPage('page-login')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span class="title" id="accountRole">账号登录</span>
+      <span class="placeholder"></span>
+    </div>
+    <div class="account-body" id="account-body">
+      <div class="account-hero" id="account-hero">
+        <div class="logo" id="account-logo">
+          <svg viewBox="0 0 64 64"><path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor"/><path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        </div>
+        <h2 id="account-hero-title">欢迎回来</h2>
+        <p id="account-hero-sub">使用账号密码登录智游景区</p>
+      </div>
+      <div class="account-form" id="account-form">
+        <div class="field" id="account-account-field">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <input id="account-input" placeholder="请输入账号">
+        </div>
+        <div class="field" id="account-pwd-field">
+          <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <input type="password" id="pwdInput" placeholder="请输入密码">
+          <button class="field-eye" id="account-pwd-eye" onclick="togglePwd()" aria-label="显示密码">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="account-extra" id="account-extra"><a href="javascript:;" onclick="toast('忘记密码')">忘记密码？</a></div>
+        <button class="btn primary" id="account-submit-btn" onclick="doLogin()">登录</button>
+      </div>
+      <div class="account-foot" id="account-foot">登录即表示同意 <a href="javascript:;" onclick="toast('用户协议')">用户协议</a> 与 <a href="javascript:;" onclick="toast('隐私政策')">隐私政策</a></div>
+    </div>
+  </section>
+
+  <!-- 设置页 -->
+  <section class="page" id="page-settings">
+    <div class="settings-top" id="settings-top">
+      <button class="icon-btn" id="settings-back-btn" onclick="showPage('page-chat');openDrawer()" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span class="title">设置</span>
+      <span class="placeholder"></span>
+    </div>
+    <div class="settings-body" id="settings-body">
+      <p class="settings-note" id="settings-note">退出后需要重新选择身份并登录<br>才能继续使用景区导览</p>
+      <button class="logout-btn" id="settings-logout-btn" onclick="logout()">退出登录</button>
+    </div>
+  </section>
+
+  <!-- 管理员首页 -->
+  <section class="page" id="page-admin">
+    <div class="admin-top" id="admin-top">
+      <button class="icon-btn" id="admin-back-btn" onclick="showPage('page-login')" aria-label="退出到登录页">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">管理后台</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="admin-scroll" id="admin-scroll">
+      <div class="admin-welcome" id="admin-welcome">
+        <h2>管理员，你好</h2>
+        <p>管理景区知识库、导览配置与运营数据</p>
+      </div>
+      <div class="admin-grid" id="admin-grid">
+        <div class="admin-card" id="admin-card-kb" onclick="showPage('page-kb')">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 5v14M12 9h5M12 13h5"/></svg>
+          <h4>知识库管理</h4>
+          <p>文档、切片与 FAQ</p>
+        </div>
+        <div class="admin-card" id="admin-card-route-config" onclick="showPage('page-route-config')">
+          <svg viewBox="0 0 24 24"><path d="M5 19V7l7-4 7 4v12M9 19v-6h6v6"/></svg>
+          <h4>路线配置</h4>
+          <p>推荐路线与讲解重点</p>
+        </div>
+        <div class="admin-card" id="admin-card-welcome-config" onclick="showPage('page-welcome-config')">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3z"/><path d="M8 10h8M8 13h5"/></svg>
+          <h4>欢迎语配置</h4>
+          <p>首页引导文案设置</p>
+        </div>
+        <div class="admin-card" id="admin-card-stats" onclick="showPage('page-stats')">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          <h4>运营统计</h4>
+          <p>人次、热门问题与满意度</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 路线配置页 -->
+  <section class="page" id="page-route-config">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-admin')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">路线配置</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="kb-scroll">
+      <p class="route-hint">配置游客端展示的推荐路线与讲解重点（原型布局）。</p>
+      <div class="kb-doc" onclick="toast('编辑路线（原型）')">
+        <div class="kb-icon">01</div>
+        <div class="kb-info"><h4>湖畔揽胜半日游</h4><p>3 个讲解点 · 已启用</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+      <div class="kb-doc" onclick="toast('编辑路线（原型）')">
+        <div class="kb-icon">02</div>
+        <div class="kb-info"><h4>古城文化深度游</h4><p>5 个讲解点 · 已启用</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+      <div class="kb-doc" onclick="toast('编辑路线（原型）')">
+        <div class="kb-icon">03</div>
+        <div class="kb-info"><h4>亲子探秘一日游</h4><p>4 个讲解点 · 已启用</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+      <button class="btn outline" style="margin-top:16px" onclick="toast('新增路线（原型）')">新增路线</button>
+    </div>
+  </section>
+
+  <!-- 欢迎语配置页 -->
+  <section class="page" id="page-welcome-config">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-admin')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">欢迎语配置</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="kb-scroll">
+      <div class="kb-form-field"><label>首页欢迎语</label><textarea>你好，让我带你逛景区吧</textarea></div>
+      <div class="kb-form-field"><label>首次使用提示</label><textarea>选择感兴趣的主题，为你生成专属游览路线。</textarea></div>
+      <div class="kb-form-field"><label>免责声明</label><textarea>AI 回答仅供参考，游玩信息以景区现场公告为准。</textarea></div>
+    </div>
+    <button class="btn primary" style="margin-bottom:22px" onclick="toast('保存成功（原型）');showPage('page-admin')">保存配置</button>
+  </section>
+
+  <!-- 运营统计页 -->
+  <section class="page" id="page-stats">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-admin')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">运营统计</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="kb-scroll">
+      <div class="period-tabs">
+        <button class="period-tab on" onclick="togglePeriod(this)">今日</button>
+        <button class="period-tab" onclick="togglePeriod(this)">近 7 天</button>
+        <button class="period-tab" onclick="togglePeriod(this)">近 30 天</button>
+      </div>
+      <div class="stat-cards">
+        <div class="stat-card"><strong>1,284</strong><span>服务人次</span></div>
+        <div class="stat-card"><strong>3,672</strong><span>提问数</span></div>
+        <div class="stat-card"><strong>96%</strong><span>满意度</span></div>
+      </div>
+      <div class="route-section-title" style="margin-top:0">热门问题</div>
+      <div class="bar-row"><div class="label"><span>景区开放时间</span><span>826</span></div><div class="bar-track"><div class="bar-fill" style="width:90%"></div></div></div>
+      <div class="bar-row"><div class="label"><span>门票与预约</span><span>634</span></div><div class="bar-track"><div class="bar-fill" style="width:70%"></div></div></div>
+      <div class="bar-row"><div class="label"><span>索道运营</span><span>451</span></div><div class="bar-track"><div class="bar-fill" style="width:50%"></div></div></div>
+      <div class="bar-row"><div class="label"><span>停车场位置</span><span>298</span></div><div class="bar-track"><div class="bar-fill" style="width:34%"></div></div></div>
+      <button class="btn outline" style="margin-top:16px" onclick="showPage('page-stats-sessions')">查看会话记录</button>
+    </div>
+  </section>
+
+  <!-- 会话记录页 -->
+  <section class="page" id="page-stats-sessions">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-stats')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">会话记录</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="kb-scroll">
+      <div class="conv-item" onclick="showPage('page-stats-detail')">
+        <h4>游客 A · 游览咨询</h4>
+        <p><span>12 条消息</span><span>今天 09:32</span></p>
+      </div>
+      <div class="conv-item" onclick="showPage('page-stats-detail')">
+        <h4>游客 B · 路线咨询</h4>
+        <p><span>8 条消息</span><span>今天 10:15</span></p>
+      </div>
+      <div class="conv-item" onclick="showPage('page-stats-detail')">
+        <h4>游客 C · 门票咨询</h4>
+        <p><span>5 条消息</span><span>今天 11:08</span></p>
+      </div>
+      <div class="conv-item" onclick="showPage('page-stats-detail')">
+        <h4>游客 D · 讲解咨询</h4>
+        <p><span>19 条消息</span><span>今天 14:20</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 消息详情页 -->
+  <section class="page" id="page-stats-detail">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-stats-sessions')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">消息详情</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="chat-thread" style="justify-content:flex-start; padding-top:16px">
+      <div class="msg-bubble user">景区几点开门？</div>
+      <div class="msg-bubble ai">景区今日开放时间为 08:30–17:00，建议提前 30 分钟入园。</div>
+      <div class="msg-bubble user">索道运营吗？</div>
+      <div class="msg-bubble ai">索道正常运营，末班 16:30。来源：《景区游览须知.pdf》</div>
+      <div class="msg-bubble user">有亲子路线推荐吗？</div>
+      <div class="msg-bubble ai">推荐「亲子探秘一日游」，可在路线推荐页查看详情。</div>
+    </div>
+  </section>
+
+  <!-- 知识库管理页 -->
+  <section class="page" id="page-kb">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-admin')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">知识库管理</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="kb-tabs">
+      <button class="kb-tab active" id="kb-tab-doc" onclick="switchKbTab('doc')">文档管理</button>
+      <button class="kb-tab" id="kb-tab-faq" onclick="switchKbTab('faq')">FAQ 管理</button>
+    </div>
+    <div class="kb-scroll kb-panel active" id="kb-panel-doc">
+      <div class="kb-stat">
+        <div><strong>12</strong><span>文档</span></div>
+        <div><strong>348</strong><span>切片</span></div>
+        <div><strong>56</strong><span>FAQ</span></div>
+      </div>
+      <div class="kb-actions">
+        <button class="btn outline" onclick="toast('上传文档（原型）')">上传文档</button>
+      </div>
+      <div class="route-section-title" style="margin-top:0">文档列表</div>
+      <div class="kb-doc" onclick="showPage('page-kb-edit')">
+        <div class="kb-icon">PDF</div>
+        <div class="kb-info"><h4>景区游览须知.pdf</h4><p>2.4 MB · 128 切片 · 已索引</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+      <div class="kb-doc" onclick="showPage('page-kb-edit')">
+        <div class="kb-icon">MD</div>
+        <div class="kb-info"><h4>景点讲解词.md</h4><p>86 KB · 96 切片 · 已索引</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+      <div class="kb-doc" onclick="showPage('page-kb-edit')">
+        <div class="kb-icon">TXT</div>
+        <div class="kb-info"><h4>常见问题汇总.txt</h4><p>12 KB · 56 条 FAQ · 已索引</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+      <div class="kb-doc" onclick="showPage('page-kb-edit')">
+        <div class="kb-icon">PDF</div>
+        <div class="kb-info"><h4>路线导览手册.pdf</h4><p>5.1 MB · 68 切片 · 已索引</p></div>
+        <span style="color:#a0a6ad">›</span>
+      </div>
+    </div>
+    <div class="kb-scroll kb-panel" id="kb-panel-faq">
+      <div class="kb-stat">
+        <div><strong>56</strong><span>FAQ 总数</span></div>
+        <div><strong>54</strong><span>已启用</span></div>
+        <div><strong>2</strong><span>已停用</span></div>
+      </div>
+      <div class="kb-actions">
+        <button class="btn outline" onclick="toast('新增 FAQ（原型）')">新增 FAQ</button>
+        <button class="btn outline" onclick="toast('批量导入 FAQ（原型）')">批量导入</button>
+      </div>
+      <div class="route-section-title" style="margin-top:0">FAQ 列表</div>
+      <div class="faq-item" onclick="toast('编辑 FAQ（原型）')">
+        <h4>景区开放时间？</h4>
+        <p>每日 08:30–17:00 开放，节假日以景区公告为准。</p>
+        <div class="faq-meta"><span>启用</span><span>编辑 / 删除</span></div>
+      </div>
+      <div class="faq-item" onclick="toast('编辑 FAQ（原型）')">
+        <h4>门票如何预约？</h4>
+        <p>可通过景区公众号提前预约，现场凭二维码入园。</p>
+        <div class="faq-meta"><span>启用</span><span>编辑 / 删除</span></div>
+      </div>
+      <div class="faq-item" onclick="toast('编辑 FAQ（原型）')">
+        <h4>索道运营时间是？</h4>
+        <p>索道 09:00–16:30 运营，末班以现场公告为准。</p>
+        <div class="faq-meta"><span>停用</span><span>编辑 / 删除</span></div>
+      </div>
+      <button class="btn outline" style="margin-top:14px" onclick="toast('查看导入失败明细（原型）')">查看导入失败明细</button>
+    </div>
+  </section>
+
+  <!-- 文档编辑页 -->
+  <section class="page" id="page-kb-edit">
+    <div class="kb-top">
+      <button class="icon-btn" onclick="showPage('page-kb')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">编辑文档</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="kb-scroll">
+      <div class="kb-form-field"><label>文档名称</label><input value="景点讲解词.md"></div>
+      <div class="kb-form-field"><label>文档内容</label><textarea>在此查看或编辑文档内容，原型仅作布局展示。</textarea></div>
+      <div class="kb-form-field"><label>切片状态</label><input value="96 个切片 · 已建立索引" readonly></div>
+    </div>
+    <button class="btn primary" style="margin-bottom:14px" onclick="toast('保存成功（原型）');showPage('page-kb')">保存修改</button>
+    <button class="btn outline" style="margin-bottom:22px; color:#d64545; border-color:#f2d5d5" onclick="toast('已删除（原型）');showPage('page-kb')">删除文档</button>
+  </section>
+
+  <!-- 路线推荐页 -->
+  <section class="page" id="page-route">
+    <div class="main-tabs">
+      <button class="main-tab" onclick="switchMainTab('chat')">对话</button>
+      <button class="main-tab active" onclick="switchMainTab('route')">查看推荐路线</button>
+    </div>
+    <div class="route-scroll">
+      <p class="route-hint">选择你感兴趣的主题，为你生成专属游览路线与讲解重点。</p>
+      <div class="interest-row">
+        <button class="interest on" onclick="toggleTag(this)">
+          <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+          自然风光
+        </button>
+        <button class="interest" onclick="toggleTag(this)">
+          <svg viewBox="0 0 24 24"><path d="M4 20V8l8-4 8 4v12M9 20v-6h6v6"/></svg>
+          人文古迹
+        </button>
+        <button class="interest" onclick="toggleTag(this)">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="10" r="2"/><path d="M3 20a6 6 0 0 1 12 0M14 20a5 5 0 0 1 7-4"/></svg>
+          亲子休闲
+        </button>
+        <button class="interest" onclick="toggleTag(this)">
+          <svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/><circle cx="12" cy="12" r="9"/></svg>
+          深度探秘
+        </button>
+      </div>
+      <div class="route-section-title">为你推荐</div>
+      <div class="route-card" onclick="showPage('page-route-detail')">
+        <h3>湖畔揽胜半日游</h3>
+        <div class="meta"><span>约 3 小时</span><span>4.2 km</span><span>轻松</span></div>
+        <p>沿湖漫步，串联观景台、湿地栈道与日落打卡点，适合初次到访。</p>
+      </div>
+      <div class="route-card" onclick="showPage('page-route-detail')">
+        <h3>古城文化深度游</h3>
+        <div class="meta"><span>约 5 小时</span><span>6.8 km</span><span>中等</span></div>
+        <p>穿越城门、古街与博物馆，一路聆听历史故事与建筑讲解。</p>
+      </div>
+      <div class="route-card" onclick="showPage('page-route-detail')">
+        <h3>亲子探秘一日游</h3>
+        <div class="meta"><span>约 6 小时</span><span>3.5 km</span><span>轻松</span></div>
+        <p>自然课堂与互动体验结合，让孩子在游玩中认识动植物。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 路线详情页 -->
+  <section class="page" id="page-route-detail">
+    <div class="route-top">
+      <button class="icon-btn" onclick="showPage('page-route')" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="title">路线详情</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="route-scroll">
+      <div class="route-cover">
+        <svg viewBox="0 0 64 64"><path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor"/><path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <h2 style="font-size:22px; font-weight:800">湖畔揽胜半日游</h2>
+      <div class="detail-meta"><span>约 3 小时</span><span>4.2 km</span><span>4 个讲解点</span></div>
+      <div class="route-section-title">讲解重点</div>
+      <div class="spot"><div class="spot-dot">1</div><div><h4>湖畔入口 · 景区概览</h4><p>了解景区历史、游览须知与今日推荐路线。</p></div></div>
+      <div class="spot"><div class="spot-dot">2</div><div><h4>观景台 · 山水揽胜</h4><p>最佳拍摄点，讲解周边山体与湖泊的形成。</p></div></div>
+      <div class="spot"><div class="spot-dot">3</div><div><h4>湿地栈道 · 生态观察</h4><p>认识常见水鸟与湿地植物，亲子讲解重点。</p></div></div>
+      <div class="spot"><div class="spot-dot">4</div><div><h4>日落码头 · 游览收尾</h4><p>当日游览总结与返程提示。</p></div></div>
+    </div>
+    <button class="btn primary" style="margin-bottom:22px" onclick="showPage('page-chat');toast('已开始导览')">开始导览</button>
+  </section>
+
+  <!-- 初次登录页 -->
+  <section class="page" id="page-welcome">
+    <div class="logo small welcome-logo">
+      <svg viewBox="0 0 64 64"><path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor"/><path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+    <div class="welcome-title">欢迎使用<br>智游景区</div>
+    <div class="intro">
+      <h3>官方导览应用</h3>
+      <p>体验景区智能讲解与路线推荐，跨设备同步游览记录，让每一次出行都有迹可循。</p>
+    </div>
+    <div class="intro">
+      <h3>AI 回答仅供参考</h3>
+      <p>导览内容由 AI 生成，开放时间、票价与路线以景区现场公告为准，请合理安排行程。</p>
+    </div>
+    <button class="btn primary welcome-btn" onclick="showPage('page-chat')">开启导览</button>
+  </section>
+
+  <!-- 对话页 -->
+  <section class="page" id="page-chat">
+    <div class="main-tabs" id="chat-main-tabs">
+      <button class="main-tab active" id="chat-tab-chat" onclick="switchMainTab('chat')">对话</button>
+      <button class="main-tab" id="chat-tab-route" onclick="switchMainTab('route')">查看推荐路线</button>
+    </div>
+    <div class="chat-top" id="chat-topbar">
+      <button class="icon-btn" id="chat-history-btn" onclick="openDrawer()" aria-label="历史对话">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="soundBtn" onclick="toggleSound()" aria-label="声音开关">
+        <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+      <button class="icon-btn" id="chat-new-btn" onclick="newChat()" aria-label="新建对话">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      </button>
+    </div>
+    <div class="chat-thread" id="chatThread">
+      <div class="empty" id="emptyState">
+        <div class="logo tiny">
+          <svg viewBox="0 0 64 64"><path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor"/><path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        </div>
+        <p>你好，让我带你逛景区吧</p>
+      </div>
+    </div>
+    <div class="composer" id="composer">
+      <input id="msgInput" placeholder="发消息或按住说话" onkeydown="if(event.key==='Enter')sendMsg()">
+      <div class="composer-tools" id="composer-tools">
+        <button class="tag" id="deepTag" onclick="toggleTag(this)">
+          <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/><circle cx="12" cy="12" r="3"/></svg>
+          深度讲解
+        </button>
+        <button class="tag" id="searchTag" onclick="toggleTag(this)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+          知识库检索
+        </button>
+        <div class="spacer"></div>
+        <button class="round-btn" onclick="toast('更多功能')" aria-label="更多功能">
+          <svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>
+        </button>
+        <button class="round-btn" onclick="toast('语音输入')" aria-label="语音输入">
+          <svg viewBox="0 0 24 24"><path d="M5 10v4M9 7v10M13 5v14M17 8v8M21 11v2"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 历史对话抽屉 -->
+  <div class="mask" id="mask" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="drawer">
+    <div class="select-header">
+      <span class="title">选择对话</span>
+      <button class="select-all" id="selectAllBtn" onclick="toggleSelectAll()">全选</button>
+      <button class="select-close" title="完成管理" onclick="toggleManageMenu(event)">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+      <input placeholder="搜索对话内容...">
+    </div>
+    <div class="group-head">
+      <span>今天</span>
+      <button class="manage-btn" title="会话管理" onclick="toggleManageMenu(event)">
+        <svg viewBox="0 0 24 24"><path d="M4 7h13M4 12h9M4 17h5"/><circle cx="19" cy="7" r="1.5"/></svg>
+      </button>
+    </div>
+    <div class="session-list" id="sessionList">
+      <div class="session active" onclick="onSessionClick(this)">景区开放时间 <button class="more" onclick="event.stopPropagation();toast('会话操作')">···</button></div>
+      <div class="session" onclick="onSessionClick(this)">索道购票咨询 <button class="more" onclick="event.stopPropagation();toast('会话操作')">···</button></div>
+      <div class="session" onclick="onSessionClick(this)">亲子游览路线 <button class="more" onclick="event.stopPropagation();toast('会话操作')">···</button></div>
+    </div>
+    <div class="manage-bar">
+      <button onclick="manageSelected('pin')">
+        <svg viewBox="0 0 24 24"><path d="m9 3 6 0-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7"/></svg>
+        置顶
+      </button>
+      <div class="divider"></div>
+      <button onclick="manageSelected('delete')">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>
+        删除
+      </button>
+    </div>
+    <div class="drawer-footer" title="设置" onclick="showPage('page-settings')">
+      <div class="avatar">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      </div>
+      <div style="flex:1"></div>
+      <div class="footer-gear">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.04-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09A1.7 1.7 0 0 0 10.1 3.65V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast">提示</div>
+  <div class="home-indicator"></div>
+</div>
+
+<script>
+  function showPage(id){
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));
+    closeDrawer();
+  }
+  (function(){
+    if(new URLSearchParams(location.search).get('clean') === '1'){
+      document.body.classList.add('clean');
+    }
+    const hash = location.hash.replace('#', '');
+    if(hash === 'drawer'){
+      showPage('page-chat');
+      openDrawer();
+    } else if(hash && document.getElementById(hash)){
+      showPage(hash);
+    }
+  })();
+  function switchMainTab(target){
+    showPage(target === 'route' ? 'page-route' : 'page-chat');
+    document.querySelectorAll('.main-tab').forEach(t => t.classList.toggle('active', t.textContent === (target === 'route' ? '查看推荐路线' : '对话')));
+  }
+  function switchKbTab(tab){
+    document.querySelectorAll('.kb-tab').forEach(t => t.classList.toggle('active', t.id === 'kb-tab-' + tab));
+    document.querySelectorAll('.kb-panel').forEach(p => p.classList.toggle('active', p.id === 'kb-panel-' + tab));
+  }
+  let currentRole = '游客';
+  function goAccount(role){
+    currentRole = role;
+    document.getElementById('accountRole').textContent = role;
+    showPage('page-account');
+  }
+  function doLogin(){
+    const isAdmin = currentRole.includes('管理员');
+    showPage(isAdmin ? 'page-admin' : 'page-welcome');
+    toast('已以' + currentRole + '身份登录');
+  }
+  function openDrawer(){
+    document.getElementById('drawer').classList.add('open');
+    document.getElementById('mask').classList.add('show');
+  }
+  function closeDrawer(){
+    document.getElementById('drawer').classList.remove('open');
+    document.getElementById('mask').classList.remove('show');
+  }
+  function selectSession(el){
+    document.querySelectorAll('.session').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    toast('切换到：' + el.childNodes[0].textContent.trim());
+    closeDrawer();
+  }
+  function toggleManageMenu(e){
+    e.stopPropagation();
+    const drawer = document.getElementById('drawer');
+    drawer.classList.toggle('managing');
+    document.querySelectorAll('.session.checked').forEach(s => s.classList.remove('checked'));
+    document.getElementById('selectAllBtn').textContent = '全选';
+  }
+  function toggleSelectAll(){
+    const all = document.querySelectorAll('.session');
+    const checked = document.querySelectorAll('.session.checked');
+    const select = checked.length !== all.length;
+    all.forEach(s => s.classList.toggle('checked', select));
+    document.getElementById('selectAllBtn').textContent = select ? '取消全选' : '全选';
+  }
+  function onSessionClick(el){
+    if(document.getElementById('drawer').classList.contains('managing')){
+      el.classList.toggle('checked');
+      const all = document.querySelectorAll('.session');
+      const checked = document.querySelectorAll('.session.checked');
+      document.getElementById('selectAllBtn').textContent = checked.length === all.length ? '取消全选' : '全选';
+      return;
+    }
+    selectSession(el);
+  }
+  function manageSelected(action){
+    const selected = document.querySelectorAll('.session.checked');
+    if(!selected.length){ toast('请先勾选会话'); return; }
+    const count = selected.length;
+    if(action === 'delete'){
+      selected.forEach(el => el.remove());
+      toast('已删除 ' + count + ' 个会话');
+    } else {
+      const list = document.getElementById('sessionList');
+      selected.forEach(el => { el.classList.remove('checked'); list.prepend(el); });
+      toast('已置顶 ' + count + ' 个会话');
+    }
+  }
+  document.addEventListener('click', () => {
+    if(!document.getElementById('drawer').classList.contains('managing')){
+      document.getElementById('manageMenu')?.classList.remove('show');
+    }
+  });
+  function resetThread(){
+    document.getElementById('chatThread').innerHTML =
+      '<div class="empty"><div class="logo tiny"><svg viewBox="0 0 64 64"><path d="M6 46 24 18l10 16 8-11 16 23z" fill="currentColor"/><path d="M8 51h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div><p>你好，让我带你逛景区吧</p></div>';
+  }
+  function newChat(){ resetThread(); toast('已新建对话'); }
+  function logout(){
+    if(!confirm('确定退出登录吗？')) return;
+    resetThread();
+    document.getElementById('msgInput').value = '';
+    document.getElementById('agree').checked = false;
+    document.querySelectorAll('.tag').forEach(t => t.classList.remove('on'));
+    showPage('page-login');
+    toast('已退出登录');
+  }
+  function sendMsg(){
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if(!text) return;
+    const empty = document.getElementById('emptyState');
+    if(empty) empty.remove();
+    const thread = document.getElementById('chatThread');
+    const user = document.createElement('div');
+    user.className = 'bubble user'; user.textContent = text;
+    const ai = document.createElement('div');
+    ai.className = 'bubble ai'; ai.textContent = '（原型示例）已收到你的问题，这里展示景区智能导览的回答位置。';
+    thread.appendChild(user); thread.appendChild(ai);
+    input.value = '';
+    thread.scrollTop = thread.scrollHeight;
+  }
+  function toggleTag(el){ el.classList.toggle('on') }
+  function togglePeriod(el){
+    document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('on'));
+    el.classList.add('on');
+    toast('已切换统计周期（原型数据不变）');
+  }
+  function togglePwd(){
+    const el = document.getElementById('pwdInput');
+    el.type = el.type === 'password' ? 'text' : 'password';
+  }
+  function toggleSound(){ toast('声音开关已切换') }
+  let toastTimer;
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+</script>
+</body>
+</html>
