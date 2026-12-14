@@ -1,10 +1,5 @@
 # Scenic-Guide-AI（梧桐山智能导览系统）v2.0.0
 
-> **总览**
-> - **v2.0 在线演示**：http://120.76.57.143 （Docker 部署，大模型走云端智谱 API）
-> - **演示账号**（密码均为 `123456`）：管理员 `admin`、`operator01`；游客 `visitor01`、`visitor02`
-> - **团队成员合作情况**：<a href="https://task-assignee-summary.app.workbuddy.host/?sharecode=Y4UBZZTL2A" target="_blank" rel="noopener">点击查看</a>
-
 ## 1. 项目功能（产品视角）
 
 **一句话定位**：先让人在家看懂这座山，再陪人走完这条路。
