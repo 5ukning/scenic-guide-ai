@@ -1437,8 +1437,18 @@ button {
 }
 
 /* 设置页 */
+/*
+ * .app.has-nav 在桌面端锁成 100vh 且 overflow:hidden，手机端同样锁高。
+ * 设置页比登录页多出账号卡片 / 修改密码表单，游客端还多一个「我的行程」入口，
+ * 矮一点的 PC 视口里内容会超出容器，而整页又没有滚动条 —— 退出登录被裁掉够不着。
+ * 这里把内容区做成内部滚动容器（对齐 .home-scroll 的做法），顶栏保持固定、内容可滚。
+ */
 .settings-body {
   margin-top: 40px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
 }
 
 .settings-note {
